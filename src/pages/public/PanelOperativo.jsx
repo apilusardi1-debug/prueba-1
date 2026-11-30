@@ -7,6 +7,7 @@ import { useParams } from 'react-router-dom'
 import { panelOperativoApi } from '../../lib/supabase.js'
 import { useSincronizado } from '../../lib/useSincronizado.js'
 import Ic, { IcGrande } from '../../components/admin/dashboard/Ic.jsx'
+import InstalarAppChofer, { datosDelCelular } from '../../components/public/InstalarAppChofer.jsx'
 
 const TABLA = { guia: 'guias', chofer: 'choferes' }
 const CAMPO = { guia: 'guia_id', chofer: 'chofer_id' }
@@ -76,8 +77,16 @@ function Aviso({ aviso, onConfirmar, cambiando }) {
 // fijo ahí (rompería el resto del sitio). El manifest es por chofer (ver api/chofer-manifest.js)
 // para que el ícono instalado abra siempre SU link, no uno genérico.
 function useInstalablePWA(activo, token) {
+  const [instalador, setInstalador] = useState(null) // el aviso de Chrome para instalar, si lo ofrece
+  const [recienInstalada, setRecienInstalada] = useState(false)
+
   useEffect(() => {
     if (!activo) return
+    // Se escucha antes de agregar el manifest: Chrome avisa una sola vez, apenas puede instalar
+    const guardar = (e) => { e.preventDefault(); setInstalador(e) }
+    const instalado = () => { setInstalador(null); setRecienInstalada(true) }
+    window.addEventListener('beforeinstallprompt', guardar)
+    window.addEventListener('appinstalled', instalado)
     const agregados = []
     const agregar = (tag, attrs) => {
       const el = document.createElement(tag)
@@ -95,8 +104,21 @@ function useInstalablePWA(activo, token) {
       navigator.serviceWorker.register('/sw-chofer.js', { scope: '/chofer/' }).catch(() => {})
     }
 
-    return () => agregados.forEach((el) => el.remove())
+    return () => {
+      window.removeEventListener('beforeinstallprompt', guardar)
+      window.removeEventListener('appinstalled', instalado)
+      agregados.forEach((el) => el.remove())
+    }
   }, [activo, token])
+
+  async function instalar() {
+    if (!instalador) return
+    instalador.prompt()
+    await instalador.userChoice.catch(() => {})
+    setInstalador(null) // sirve una sola vez
+  }
+
+  return { instalador, instalar, recienInstalada }
 }
 
 // Notificaciones push (parte 2 del ícono instalable, pedido de Cristian 2026-10-09) — solo
@@ -148,7 +170,20 @@ function BotonNotificaciones({ choferId }) {
     }
   }
 
-  if (estado === 'cargando' || estado === 'no_soportado') return null
+  const { ios, instalada } = datosDelCelular()
+
+  if (estado === 'cargando') return null
+
+  // En un iPhone sin instalar no hay notificaciones (lo explican los pasos de instalación); si ya
+  // la abrió desde el ícono y sigue sin haber, el iPhone está desactualizado.
+  if (estado === 'no_soportado') {
+    if (!ios || !instalada) return null
+    return (
+      <p className="text-center text-xs text-amber-400">
+        Para receber notificações, atualize o iPhone (iOS 16.4 ou mais novo) em Ajustes &gt; Geral &gt; Atualização de Software.
+      </p>
+    )
+  }
 
   if (estado === 'activo') {
     return (
@@ -168,6 +203,13 @@ function BotonNotificaciones({ choferId }) {
         <Ic n="bell" className="h-3.5 w-3.5" />
         {estado === 'activando' ? 'Ativando...' : estado === 'denegado' ? 'Notificações bloqueadas no celular' : 'Ativar notificações'}
       </button>
+      {estado === 'denegado' && (
+        <p className="mt-1.5 text-[11px] leading-relaxed text-zinc-400">
+          {ios
+            ? 'Para liberar: Ajustes > Notificações > DT Motorista > Permitir Notificações. Depois abra o aplicativo de novo.'
+            : 'Para liberar: toque e segure o ícone DT Motorista > Informações do app > Notificações > Permitir. Depois abra o aplicativo de novo.'}
+        </p>
+      )}
       {error && <p className="mt-1 text-[11px] text-red-400">{error}</p>}
     </div>
   )
@@ -178,7 +220,7 @@ export default function PanelOperativo({ tipo }) {
   const [persona, setPersona] = useState(undefined) // undefined = cargando, null = no existe
   const [avisos, setAvisos] = useState([])
   const [cambiandoId, setCambiandoId] = useState(null)
-  useInstalablePWA(tipo === 'chofer', token)
+  const { instalador, instalar, recienInstalada } = useInstalablePWA(tipo === 'chofer', token)
 
   const cargarAvisos = useCallback(async (personaId) => {
     if (!personaId) return
@@ -215,7 +257,12 @@ export default function PanelOperativo({ tipo }) {
           {persona && <p className="text-sm text-zinc-500">{TITULO[tipo]} · <span className="font-semibold text-zinc-200">{persona.nombre}</span></p>}
         </div>
 
-        {persona && tipo === 'chofer' && <BotonNotificaciones choferId={persona.id} />}
+        {persona && tipo === 'chofer' && (
+          <>
+            <InstalarAppChofer instalador={instalador} onInstalar={instalar} recienInstalada={recienInstalada} />
+            <BotonNotificaciones choferId={persona.id} />
+          </>
+        )}
 
         {persona === undefined && <p className="text-center text-sm text-zinc-500">Carregando...</p>}
 

@@ -47,6 +47,7 @@ const ClientesPaquetes = lazy(() => import('./pages/admin/paquetes/ClientesPaque
 const PlanillaViajes = lazy(() => import('./pages/admin/paquetes/PlanillaViajes.jsx'))
 const GeneradorPropuesta = lazy(() => import('./pages/admin/paquetes/GeneradorPropuesta.jsx'))
 const PropuestasLista = lazy(() => import('./pages/admin/paquetes/PropuestasLista.jsx'))
+const Filtros = lazy(() => import('./pages/admin/paquetes/Filtros.jsx'))
 const Traslados = lazy(() => import('./pages/admin/Traslados.jsx'))
 import TrasladosInfo from './pages/public/TrasladosInfo.jsx'
 import PaquetesInfo from './pages/public/PaquetesInfo.jsx'
@@ -107,6 +108,7 @@ const router = createBrowserRouter([
       { path: '/admin/videos',            element: <Videos /> },
       { path: '/admin/paquetes/clientes',  element: <ClientesPaquetes /> },
       { path: '/admin/paquetes/planilla',  element: <PlanillaViajes /> },
+      { path: '/admin/paquetes/filtros',   element: <Filtros /> },
       { path: '/admin/paquetes/generador', element: <GeneradorPropuesta /> },
       { path: '/admin/paquetes/enviadas',  element: <PropuestasLista estado="enviada" /> },
       { path: '/admin/paquetes/cerradas',  element: <PropuestasLista estado="cerrada" /> },

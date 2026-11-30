@@ -1201,6 +1201,19 @@ export default function WhatsAppCRM() {
     return `/admin/paquetes/generador?${q.toString()}`
   }
 
+  // Botón redondo "P" del encabezado: crea la propuesta ya vinculada a este contacto
+  const botonPropuesta = (clase) => (
+    <button
+      type="button"
+      onClick={() => navigate(urlNuevaPropuesta())}
+      title="Crear propuesta para este contacto"
+      aria-label="Crear propuesta para este contacto"
+      className={`${clase} h-8 w-8 shrink-0 items-center justify-center rounded-full bg-sky-500 text-sm font-bold text-white shadow-sm transition-colors hover:bg-sky-600`}
+    >
+      P
+    </button>
+  )
+
   // Una persona respondió (o marcó la conversación como atendida): deja de contar como nueva
   // para todo el equipo. Lo que se manda desde el celular lo resuelve webhook-whatsapp.
   function sacarMarcaNueva(convId) {
@@ -1496,10 +1509,11 @@ export default function WhatsAppCRM() {
                 un renglón cada uno y el header se comía media pantalla — quedan
                 colapsados atrás del botón "⋮" y se despliegan solo si hace falta.
                 En la compu (lg:) se ven siempre, como antes. */}
+            {botonPropuesta('ml-auto flex lg:hidden')}
             <button
               onClick={() => setMenuAccionesMobile(v => !v)}
               aria-label="Más acciones"
-              className="lg:hidden ml-auto w-9 h-9 shrink-0 flex items-center justify-center rounded-lg text-gray-500 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-zinc-800 transition-colors"
+              className="lg:hidden w-9 h-9 shrink-0 flex items-center justify-center rounded-lg text-gray-500 dark:text-zinc-400 hover:bg-gray-100 dark:hover:bg-zinc-800 transition-colors"
             >
               <svg viewBox="0 0 24 24" fill="currentColor" className="w-5 h-5">
                 <circle cx="12" cy="5" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="12" cy="19" r="1.6" />
@@ -1561,6 +1575,7 @@ export default function WhatsAppCRM() {
                   </span>
                 </button>
               ))}
+              {botonPropuesta('hidden lg:flex')}
               {/* Panel de cliente */}
               <button
                 onClick={() => setPanelCliente(v => !v)}

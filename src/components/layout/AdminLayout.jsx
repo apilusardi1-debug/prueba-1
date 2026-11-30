@@ -9,6 +9,7 @@ import MenuAvisos from './MenuAvisos.jsx'
 import MenuAlertas from './MenuAlertas.jsx'
 import { AlertasProvider } from '../../lib/useAlertas.jsx'
 import AvisosCarteles from './AvisosCarteles.jsx'
+import { filtrosApi, FILTROS_CAMBIO } from '../../lib/filtros.js'
 
 function useDarkMode() {
   const [dark, setDark] = useState(() => localStorage.getItem('theme') === 'dark')
@@ -221,6 +222,7 @@ const NAV = [
     sub: [
       { path: '/admin/paquetes/clientes',  label: 'Clientes',            icon: Icon.Clientes },
       { path: '/admin/paquetes/planilla',  label: 'Planilla',            icon: Icon.Planilla },
+      { path: '/admin/paquetes/filtros',   label: 'Filtros',             icon: Icon.Planilla },
       { path: '/admin/paquetes/generador', label: 'Generador propuesta', icon: Icon.Generador },
       { path: '/admin/paquetes/enviadas',  label: 'Propuestas enviadas', icon: Icon.Enviadas },
       { path: '/admin/paquetes/cerradas',  label: 'Propuestas cerradas', icon: Icon.Cerradas },
@@ -265,6 +267,28 @@ function Sidebar() {
   const [openSub, setOpenSub] = useState(null)
   const [pendientesWhatsapp, setPendientesWhatsapp] = useState(0)
   const visible = isExpanded || isHovered || isMobileOpen
+
+  // Filtros de clientes sin propuesta: número en el menú y cartel cuando entra uno nuevo
+  const [pendientesFiltros, setPendientesFiltros] = useState(0)
+  const [filtroNuevo, setFiltroNuevo] = useState(false)
+  const filtrosPrevios = useRef(null)
+  const veFiltros = tieneAcceso(JSON.parse(localStorage.getItem('admin_session') || '{}').role, '/admin/paquetes/filtros')
+  useEffect(() => {
+    if (!veFiltros) return
+    async function contar(propio) {
+      const r = await filtrosApi.contar()
+      if (!r?.ok) return
+      // El cartel es para lo que carga otra persona: no salta con los cambios hechos en esta pantalla
+      if (!propio && filtrosPrevios.current != null && r.pendientes > filtrosPrevios.current) setFiltroNuevo(true)
+      filtrosPrevios.current = r.pendientes
+      setPendientesFiltros(r.pendientes)
+    }
+    contar(true)
+    const cada = setInterval(() => contar(false), 45000)
+    const alCambiar = () => contar(true)
+    window.addEventListener(FILTROS_CAMBIO, alCambiar)
+    return () => { clearInterval(cada); window.removeEventListener(FILTROS_CAMBIO, alCambiar) }
+  }, [veFiltros])
 
   // Conversaciones sin leer del CRM — visible en el menú aunque no estés en esa página
   useEffect(() => {
@@ -347,6 +371,15 @@ function Sidebar() {
   }
 
   return (
+    <>
+    {filtroNuevo && (
+      <div role="status" className="fixed bottom-5 right-5 z-[55] flex items-center gap-3 rounded-2xl bg-zinc-950 px-4 py-3 text-sm text-white shadow-xl">
+        <span className="h-2.5 w-2.5 rounded-full bg-red-500" />
+        <span>Entró un filtro nuevo para Paquetes</span>
+        <button type="button" className="rounded-full bg-hero-sky px-3 py-1 text-xs font-bold text-zinc-950" onClick={() => { setFiltroNuevo(false); cerrarSiMobile(); navigate('/admin/paquetes/filtros') }}>Ver</button>
+        <button type="button" aria-label="Cerrar" className="text-zinc-400 hover:text-white" onClick={() => setFiltroNuevo(false)}>✕</button>
+      </div>
+    )}
     <aside
       className={`fixed top-3 bottom-3 left-3 z-50 flex flex-col overflow-hidden rounded-[28px] bg-zinc-950 text-white shadow-xl transition-all duration-300 ease-in-out dark:bg-zinc-900
         ${visible ? 'w-[270px]' : 'w-[84px]'}
@@ -389,7 +422,7 @@ function Sidebar() {
                   >
                     <span className={`relative size-6 flex-shrink-0 ${parentActive ? ICONO_ACTIVO : ICONO_INACTIVO}`}>
                       <item.icon />
-                      {item.label === 'CRM' && pendientesWhatsapp > 0 && (
+                      {((item.label === 'CRM' && pendientesWhatsapp > 0) || (item.label === 'Paquetes' && pendientesFiltros > 0)) && (
                         <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-red-500" />
                       )}
                     </span>
@@ -399,6 +432,11 @@ function Sidebar() {
                         {item.label === 'CRM' && pendientesWhatsapp > 0 && (
                           <span className="bg-red-500 text-white text-[10px] font-semibold rounded-full min-w-[18px] h-[18px] px-1 flex items-center justify-center">
                             {pendientesWhatsapp}
+                          </span>
+                        )}
+                        {item.label === 'Paquetes' && pendientesFiltros > 0 && (
+                          <span className="bg-red-500 text-white text-[10px] font-semibold rounded-full min-w-[18px] h-[18px] px-1 flex items-center justify-center">
+                            {pendientesFiltros}
                           </span>
                         )}
                         <Icon.Chevron className={`w-4 h-4 transition-transform duration-200 ${isOpen ? 'rotate-180 text-hero-sky' : 'text-zinc-500'}`} />
@@ -424,6 +462,11 @@ function Sidebar() {
                             >
                               <span className="size-4 flex-shrink-0"><s.icon /></span>
                               <span className="flex-1">{s.label}</span>
+                              {s.path === '/admin/paquetes/filtros' && pendientesFiltros > 0 && (
+                                <span className="bg-red-500 text-white text-[10px] font-semibold rounded-full min-w-[18px] h-[18px] px-1 flex items-center justify-center">
+                                  {pendientesFiltros}
+                                </span>
+                              )}
                               {s.path === '/admin/crm/whatsapp' && pendientesWhatsapp > 0 && (
                                 <span className="bg-red-500 text-white text-[10px] font-semibold rounded-full min-w-[18px] h-[18px] px-1 flex items-center justify-center">
                                   {pendientesWhatsapp}
@@ -479,6 +522,7 @@ function Sidebar() {
         </button>
       </div>
     </aside>
+    </>
   )
 }
 
@@ -518,6 +562,7 @@ function Header({ dark, setDark, avisos, puedeAvisos, puedeAlertas }) {
     if (pathname.startsWith('/admin/videos')) return 'Videos'
     if (pathname.startsWith('/admin/paquetes/clientes')) return 'Clientes de Paquetes'
     if (pathname.startsWith('/admin/paquetes/planilla')) return 'Planilla de viajes'
+    if (pathname.startsWith('/admin/paquetes/filtros')) return 'Filtros'
     if (pathname.startsWith('/admin/paquetes/generador')) return 'Generador de Propuesta'
     if (pathname.startsWith('/admin/paquetes/enviadas')) return 'Propuestas Enviadas'
     if (pathname.startsWith('/admin/paquetes/cerradas')) return 'Propuestas Cerradas'

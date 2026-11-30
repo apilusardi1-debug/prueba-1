@@ -19,6 +19,7 @@ const DATOS_VACIOS = {
   etapas: [], // combinada: { destino, ida, vuelta }
   equipaje: [], // equipaje opcional con precio: { tipo: 'carryOn' | 'valija23', precio }
   fechasDeNiara: false,
+  pasajerosDelCrm: false, // los pasajeros salieron de lo que dijo en el chat: la cotización o la receta los pisan
   equipajeIncluido: null, // { valija23: n }: valijas despachadas que ya incluye el precio del vuelo
   familias: [], // grupo: { adultos, edades, bebes } por familia; cada hospedaje trae un valor por familia
 }
@@ -41,7 +42,25 @@ const PREGUNTA_MONEDA = {
     { texto: 'Dólares', linea: 'Moneda: dolares', mostrar: 'Dólares' },
   ],
 }
-const mensajesIniciales = (...antes) => [...antes, { rol: 'bot', texto: INTRO }, { rol: 'bot', ...PREGUNTA_MONEDA }]
+const mensajesIniciales = (vinculo, ...antes) => [
+  ...antes,
+  { rol: 'bot', texto: vinculo ? INTRO.replace('1. Escribí el nombre del cliente (solo el nombre).', '1. El cliente ya está cargado.') : INTRO },
+  { rol: 'bot', ...PREGUNTA_MONEDA },
+]
+// Con un contacto del CRM vinculado, el nombre y los pasajeros que dijo en su chat ya vienen cargados
+function datosIniciales(vinculo) {
+  if (!vinculo) return DATOS_VACIOS
+  const total = Math.max(vinculo.menores || 0, vinculo.edades.length)
+  const edades = Array.from({ length: total }, (_, i) => vinculo.edades[i])
+  return {
+    ...DATOS_VACIOS,
+    cliente: vinculo.nombre,
+    adultos: vinculo.adultos,
+    edades: edades.map(e => (e == null || e === 'b' ? '' : String(e))),
+    bebes: edades.map(e => e === 'b'),
+    pasajerosDelCrm: vinculo.adultos != null || total > 0,
+  }
+}
 
 // Hospedajes del catálogo cuya limpieza no está incluida (se cobra aparte). También se puede escribir "limpieza no incluida" en la línea del hospedaje.
 const LIMPIEZA_NO_INCLUIDA = ['oka residence']
@@ -347,6 +366,7 @@ async function procesar(texto, d0, cat, catalogo) {
       if (!familiasNuevas) { d.familias = []; familiasNuevas = true }
       d.familias.push({ adultos: p.adultos, edades: p.edades, bebes: p.bebes })
       d.tipo = 'grupo'
+      d.pasajerosDelCrm = false
       d.adultos = d.familias.reduce((s, f) => s + f.adultos, 0)
       d.edades = d.familias.flatMap(f => f.edades)
       d.bebes = d.familias.flatMap(f => f.bebes)
@@ -354,6 +374,7 @@ async function procesar(texto, d0, cat, catalogo) {
     } else if (k.startsWith('pasajero')) {
       const p = leerPasajeros(v)
       if (!p) { no.push(l); continue }
+      d.pasajerosDelCrm = false
       d.adultos = p.adultos ?? d.adultos ?? 0
       d.edades = p.edades
       d.bebes = p.bebes
@@ -443,7 +464,8 @@ async function procesar(texto, d0, cat, catalogo) {
         d.fechasDeNiara = true
         ent.push(`Fechas: ${fechaCorta(d.ida)} al ${fechaCorta(d.vuelta)} (de la cotización)`)
       }
-      if (d.adultos == null && !d.edades.length && p0.adultos != null) {
+      if (((d.adultos == null && !d.edades.length) || d.pasajerosDelCrm) && p0.adultos != null) {
+        d.pasajerosDelCrm = false
         d.adultos = p0.adultos
         d.edades = (p0.edades_menores || []).map(String)
         d.bebes = d.edades.map(() => false)
@@ -902,13 +924,13 @@ function lineasDeReceta(r, d) {
   return l
 }
 
-export default function ChatPropuesta({ hospedajesDB, vuelo, leyendoVuelo, errorVuelo, onLeerVuelo, onLeerReceta, onGenerar, onPasarAlFormulario, generando, error, exito }) {
+export default function ChatPropuesta({ hospedajesDB, vinculo, onQuitarVinculo, vuelo, leyendoVuelo, errorVuelo, onLeerVuelo, onLeerReceta, onGenerar, onPasarAlFormulario, generando, error, exito }) {
   const [msgs, setMsgs] = useState([])
-  const [datos, setDatos] = useState(DATOS_VACIOS)
+  const [datos, setDatos] = useState(() => datosIniciales(vinculo))
   const [texto, setTexto] = useState('')
   const [pensando, setPensando] = useState(false)
   const [sug, setSug] = useState({ lista: [], idx: 0 })
-  const datosRef = useRef(DATOS_VACIOS)
+  const datosRef = useRef(datos)
   const catRef = useRef({})
   const taRef = useRef(null)
   const finRef = useRef(null)
@@ -922,7 +944,7 @@ export default function ChatPropuesta({ hospedajesDB, vuelo, leyendoVuelo, error
   const faltan = faltantes(datos, hayVuelo)
   const vueloVenta = datos.vuelo ? parseInt(datos.vuelo.venta || 0, 10) : (parseFloat(vuelo?.venta) || 0)
 
-  useEffect(() => { setMsgs(mensajesIniciales()) }, [])
+  useEffect(() => { setMsgs(mensajesIniciales(vinculo)) }, [])
   useEffect(() => { finRef.current?.scrollIntoView({ block: 'end' }) }, [msgs, pensando])
 
   // Al terminar de leer la captura del vuelo, el chat avisa qué leyó
@@ -941,7 +963,7 @@ export default function ChatPropuesta({ hospedajesDB, vuelo, leyendoVuelo, error
     if (!exito) return
     datosRef.current = DATOS_VACIOS
     setDatos(DATOS_VACIOS)
-    setMsgs(mensajesIniciales({ rol: 'bot', texto: 'Propuesta generada y guardada. Podés empezar otra.' }))
+    setMsgs(mensajesIniciales(null, { rol: 'bot', texto: 'Propuesta generada y guardada. Podés empezar otra.' }))
   }, [exito])
 
   function calcularSug(valor, caret) {
@@ -1027,9 +1049,22 @@ export default function ChatPropuesta({ hospedajesDB, vuelo, leyendoVuelo, error
   }
 
   function reiniciar() {
-    datosRef.current = DATOS_VACIOS
-    setDatos(DATOS_VACIOS)
-    setMsgs(mensajesIniciales())
+    datosRef.current = datosIniciales(vinculo)
+    setDatos(datosRef.current)
+    setMsgs(mensajesIniciales(vinculo))
+  }
+
+  // Si se eligió el contacto equivocado: se sacan su nombre y sus pasajeros, lo demás queda
+  function quitarCliente() {
+    const d = datosRef.current
+    datosRef.current = {
+      ...d,
+      ...(d.cliente === vinculo.nombre ? { cliente: '' } : {}),
+      ...(d.pasajerosDelCrm ? { adultos: null, edades: [], bebes: [], pasajerosDelCrm: false } : {}),
+    }
+    setDatos(datosRef.current)
+    onQuitarVinculo()
+    setMsgs(m => [...m, { rol: 'bot', texto: 'Quité el cliente vinculado. Escribí el nombre del cliente de esta propuesta.' }])
   }
 
   // Foto de la receta: la IA la lee y se convierte en las mismas líneas que escribiría el
@@ -1076,6 +1111,13 @@ export default function ChatPropuesta({ hospedajesDB, vuelo, leyendoVuelo, error
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] items-start">
       <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-gray-100 dark:border-zinc-800 flex flex-col h-[640px] max-h-[80vh]">
+        {vinculo && (
+          <div className="m-3 mb-0 flex items-center justify-between gap-3 rounded-xl border border-sky-300 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/40 px-3 py-2 text-sm text-sky-900 dark:text-sky-200">
+            <span className="min-w-0 break-words">Propuesta para: <strong>{vinculo.nombre || 'contacto sin nombre'}</strong> · +{vinculo.whatsapp}</span>
+            <button type="button" onClick={quitarCliente} disabled={generando || pensando || leyendoReceta}
+              className="shrink-0 rounded-full border border-sky-400 dark:border-sky-700 bg-white dark:bg-zinc-900 px-3 py-1 text-xs font-semibold disabled:opacity-40">Quitar</button>
+          </div>
+        )}
         <div className="flex-1 min-h-0 overflow-y-auto p-4 flex flex-col gap-2.5">
           {msgs.map((m, i) => <Mensaje key={i} m={m} onChip={(l, mostrar) => enviar(l, mostrar)} hospedajesDB={hospedajesDB} />)}
           {pensando && <div className="self-start text-xs text-gray-400 dark:text-zinc-500">Leyendo...</div>}
@@ -1106,7 +1148,7 @@ export default function ChatPropuesta({ hospedajesDB, vuelo, leyendoVuelo, error
               onChange={e => { setTexto(e.target.value); calcularSug(e.target.value, e.target.selectionStart) }}
               onClick={e => calcularSug(e.target.value, e.target.selectionStart)}
               onKeyDown={alTeclear}
-              placeholder="Escribí el nombre del cliente   (Enter envía, Shift+Enter nueva línea)"
+              placeholder={vinculo ? 'Adjuntá el vuelo y la receta, o escribí los datos   (Enter envía, Shift+Enter nueva línea)' : 'Escribí el nombre del cliente   (Enter envía, Shift+Enter nueva línea)'}
               className="flex-1 resize-none border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-gray-900 dark:text-zinc-100 placeholder-gray-400 dark:placeholder-zinc-500 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-400" />
             <button type="button" onClick={() => enviar()} disabled={pensando || !texto.trim()}
               className="bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold px-4 py-2.5 rounded-xl disabled:opacity-40">Enviar</button>

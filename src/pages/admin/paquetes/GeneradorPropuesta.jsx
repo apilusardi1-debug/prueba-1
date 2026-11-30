@@ -387,6 +387,17 @@ function htmlPaginaHospedajes(grupo) {
   </div>`
 }
 
+// Pasajeros que llegan del CRM: ?adultos=&menores=&edades= (edades separadas por coma; b = bebé)
+function pasajerosDeUrl(sp) {
+  const entero = clave => {
+    const n = parseInt(sp.get(clave), 10)
+    return Number.isFinite(n) && n >= 0 ? n : null
+  }
+  const edades = String(sp.get('edades') || '').split(',').map(s => s.trim()).filter(Boolean)
+    .map(s => (s === 'b' ? 'b' : parseInt(s, 10))).filter(e => e === 'b' || Number.isFinite(e))
+  return { adultos: entero('adultos'), menores: entero('menores') ?? (edades.length ? edades.length : null), edades }
+}
+
 export default function GeneradorPropuesta() {
   // Una sola moneda para toda la propuesta, elegida arriba del todo — antes
   // se elegía suelta en cada valor (vuelo, hospedaje, habitación, equipaje
@@ -395,7 +406,13 @@ export default function GeneradorPropuesta() {
   // campo `moneda` de cada hospedaje/habitación/equipaje opcional — no se
   // sacó ese campo del modelo de datos porque el PDF de Cierre
   // (ClientesPaquetes.jsx) lo sigue leyendo por su cuenta.
-  const [searchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
+  // Contacto del CRM para el que se arma la propuesta (se llegó con el botón "P" o "+ Nueva propuesta")
+  const [vinculo, setVinculo] = useState(() => {
+    const whatsapp = searchParams.get('whatsapp')
+    if (!whatsapp) return null
+    return { whatsapp, nombre: searchParams.get('nombre') || '', clienteId: searchParams.get('cliente') || null, ...pasajerosDeUrl(searchParams) }
+  })
   const [monedaPropuesta, setMonedaPropuesta] = useState('ARS')
   const [clientes, setClientes] = useState([])
   const [loading, setLoading] = useState(true)
@@ -492,6 +509,8 @@ export default function GeneradorPropuesta() {
     const c = clienteId ? clientes.find(c => String(c.id) === clienteId) : null
     if (c) {
       elegirCliente(c)
+      // El número que vale es el de la conversación, que es el que usan la ficha y el embudo
+      if (whatsapp) setClienteWhatsapp(whatsapp)
     } else {
       if (nombre) setBusqCliente(nombre)
       if (whatsapp) setClienteWhatsapp(whatsapp)
@@ -502,14 +521,7 @@ export default function GeneradorPropuesta() {
   // (edades separadas por coma; b = bebé, por ejemplo edades=5,b,8). El CRM lo
   // arma leyendo sus mensajes; acá solo se vuelca en el formulario.
   useEffect(() => {
-    const entero = clave => {
-      const n = parseInt(searchParams.get(clave), 10)
-      return Number.isFinite(n) && n >= 0 ? n : null
-    }
-    const edades = String(searchParams.get('edades') || '').split(',').map(s => s.trim()).filter(Boolean)
-      .map(s => (s === 'b' ? 'b' : parseInt(s, 10))).filter(e => e === 'b' || Number.isFinite(e))
-    const adultos = entero('adultos')
-    const menores = entero('menores') ?? (edades.length ? edades.length : null)
+    const { adultos, menores, edades } = pasajerosDeUrl(searchParams)
     if (adultos !== null) setCantidadAdultos(String(adultos))
     if (menores !== null) setCantidadMenores(String(menores))
     if (edades.length) {
@@ -589,7 +601,8 @@ export default function GeneradorPropuesta() {
     if (d.moneda) setMonedaPropuesta(d.moneda)
     equipajeDelChat.current = true
     setBusqCliente(d.cliente || '')
-    setClienteSel(null)
+    setClienteSel(vinculo?.clienteId ? clientes.find(c => String(c.id) === vinculo.clienteId) || null : null)
+    if (vinculo) setClienteWhatsapp(vinculo.whatsapp)
     setSugerencias([])
     const combinada = d.tipo === 'combinada'
     const uni = d.tipo === 'combinada_uni'
@@ -790,6 +803,19 @@ export default function GeneradorPropuesta() {
       ...h,
       habitaciones: h.habitaciones.map(hb => hb.id === habId ? { ...hb, [campo]: valor } : hb),
     } : h))
+  }
+
+  // "Quitar": la propuesta deja de estar unida a ese contacto
+  function quitarVinculo() {
+    setVinculo(null)
+    setSearchParams({}, { replace: true })
+    setBusqCliente('')
+    setClienteSel(null)
+    setClienteWhatsapp('')
+    setCantidadAdultos('')
+    setCantidadMenores('')
+    setEdadesMenores([])
+    setBebesMenores([])
   }
 
   function buscarCliente(texto) {
@@ -1386,6 +1412,9 @@ export default function GeneradorPropuesta() {
       if (errorGuardado) throw errorGuardado
 
       setExito(true)
+      // La siguiente propuesta empieza sin cliente vinculado
+      setVinculo(null)
+      setSearchParams({}, { replace: true })
       setBusqCliente('')
       setClienteWhatsapp('')
       setClienteSel(null)
@@ -1449,7 +1478,8 @@ export default function GeneradorPropuesta() {
       {modo === 'chat' && (
         <ChatPropuesta
           hospedajesDB={hospedajesDB}
-          moneda={monedaPropuesta}
+          vinculo={vinculo}
+          onQuitarVinculo={quitarVinculo}
           vuelo={vuelos[0]}
           leyendoVuelo={leyendoVuelo}
           errorVuelo={errorVuelo}

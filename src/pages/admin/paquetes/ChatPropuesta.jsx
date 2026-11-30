@@ -105,13 +105,34 @@ async function cargarPropietarios() {
   if (!propietariosCache) propietariosCache = (await propietariosApi.getAll())?.data || []
   return propietariosCache
 }
+// Lo que recibe el lector de la receta para reconocer el dueño escrito a mano: "Hospedaje: Nombre, Nombre".
+// Solo nombres de pila o apellidos; nunca teléfonos ni códigos de unidad
+async function duenosParaLector(catalogo) {
+  try {
+    const [props, habs] = await Promise.all([cargarPropietarios(), habitacionesApi.getHospedajeDeCada()])
+    const deHab = new Map((habs?.data || []).map(h => [h.id, h.hospedaje_id]))
+    const hoteles = new Map(catalogo.map(h => [h.id, h.nombre]))
+    const porHotel = new Map()
+    for (const p of props) {
+      const id = p.hospedaje_id || deHab.get(p.habitacion_id)
+      const dueno = String(p.nombre_dueno || '').split(/[,(]/)[0].split(/\s+/).filter(w => w && !/\d/.test(w)).join(' ')
+      if (!hoteles.has(id) || !dueno) continue
+      porHotel.set(id, (porHotel.get(id) || new Set()).add(dueno))
+    }
+    return [...porHotel].map(([id, nombres]) => `${hoteles.get(id)}: ${[...nombres].join(', ')}`)
+  } catch (_) {
+    return [] // sin la lista, la receta se lee igual
+  }
+}
 // 2 = el nombre del dueño es exactamente ese; 1 = empieza con ese nombre ("Marcela, Anil 303" para "Marcela"); 0 = no es
 function coincidenciaDueno(nombreDueno, buscado) {
   const n = norm(nombreDueno).trim()
   const q = norm(buscado).trim()
   if (!q || !n) return 0
   if (n === q) return 2
-  return n.startsWith(q + ' ') || n.startsWith(q + ',') ? 1 : 0
+  if (n.startsWith(q + ' ') || n.startsWith(q + ',')) return 1
+  // La hoja es a mano: se acepta una letra mal leída en un nombre largo ("Marcin" por "Marcia")
+  return q.length >= 5 && similitud(q, n.split(/[\s,]+/)[0]) >= 0.8 ? 0.5 : 0
 }
 // Entre los hospedajes candidatos busca las habitaciones cuyo dueño coincide; devuelve solo las de mejor coincidencia
 async function buscarPorDueno(candidatos, dueno, cat) {
@@ -122,15 +143,18 @@ async function buscarPorDueno(candidatos, dueno, cat) {
   for (const h of candidatos) {
     const pH = todos.find(x => x.hospedaje_id === h.id)
     const sH = pH ? coincidenciaDueno(pH.nombre_dueno, dueno) : 0
-    if (sH) hallados.push({ h, hab: null, score: sH })
+    if (sH) hallados.push({ h, hab: null, score: sH, dueno: pH.nombre_dueno })
     for (const hab of cat[h.id]) {
       const p = props.find(x => x.habitacion_id === hab.id)
       const score = p ? coincidenciaDueno(p.nombre_dueno, dueno) : 0
-      if (score) hallados.push({ h, hab, score })
+      if (score) hallados.push({ h, hab, score, dueno: p.nombre_dueno })
     }
   }
   const mejor = Math.max(0, ...hallados.map(x => x.score))
-  return hallados.filter(x => x.score === mejor)
+  const mejores = hallados.filter(x => x.score === mejor)
+  // Un nombre solo parecido vale únicamente si apunta a un solo dueño
+  if (mejor < 1 && new Set(mejores.map(x => norm(x.dueno))).size > 1) return []
+  return mejores
 }
 
 const ALIAS_HOSPEDAJE = {
@@ -374,9 +398,10 @@ async function procesar(texto, d0, cat, catalogo) {
       ent.push('Traslado: ' + (ida && vuelta ? 'ida y vuelta' : ida ? 'solo ida' : 'solo vuelta') + (p.venta ? `, vende ${formato(p.venta)}` : ''))
     } else if (k === 'vuelo') {
       const p = leerPrecios(v)
-      if (!p.venta) { no.push(l); continue }
-      d.vuelo = { venta: p.venta, costo: p.costo, publico: p.publico }
-      ent.push(`Vuelo: vende ${formato(p.venta)}`)
+      // En el grupo el vuelo puede venir solo con su costo
+      if (!p.venta && !p.costo) { no.push(l); continue }
+      d.vuelo = { venta: p.venta, costo: p.costo, publico: p.venta ? p.publico : false }
+      ent.push(p.venta ? `Vuelo: vende ${formato(p.venta)}` : `Vuelo: costo ${formato(p.costo)} (interno)`)
     } else if (k === 'moneda') {
       const n = norm(v)
       d.moneda = /usd|dolar|u\$d/.test(n) ? 'USD' : /brl|real|r\$/.test(n) ? 'BRL' : /ars|peso/.test(n) ? 'ARS' : null
@@ -431,8 +456,12 @@ async function procesar(texto, d0, cat, catalogo) {
       const duenoReceta = (cola.match(/dueno\s+([^,]+)/i) || [])[1]?.trim() || ''
       let habDueno = null
       let candidatosDueno = []
+      let duenoSinCargar = false
+      let duenoParecido = ''
       if (duenoReceta && (lista.length || !elegido)) {
         const hallados = await buscarPorDueno(lista.length ? lista : catalogo, duenoReceta, cat)
+        duenoSinCargar = !hallados.length
+        if (hallados[0]?.score < 1) duenoParecido = hallados[0].dueno
         const hospedajes = [...new Map(hallados.map(x => [x.h.id, x.h])).values()]
         if (hospedajes.length === 1) {
           elegido = hospedajes[0]
@@ -468,7 +497,7 @@ async function procesar(texto, d0, cat, catalogo) {
         const valoresFamilia = famVals ? famVals.split('/').map(x => parseInt(x, 10) || 0) : null
         d.hospedajes.push({
           hDB: { id: h.id, nombre: h.nombre, destino: h.destino || '', tipo: h.tipo || '', imagen: h.imagen || '', descripcion: h.descripcion || '', amenities: h.amenities || [] },
-          habDueno, habitaciones: [], venta: p.venta, costo: p.costo, publico: p.publico, pension, dueno, totalReceta, etapa, detalle, fijo, valoresFamilia, limpiezaNoIncluida,
+          habDueno, habitaciones: [], venta: p.venta, costo: p.costo, publico: p.publico, pension, dueno, totalReceta, etapa, detalle, fijo, valoresFamilia, limpiezaNoIncluida, duenoSinCargar, duenoParecido,
           // Video de la plataforma: el del hospedaje o, si no tiene, el primero que haya en sus habitaciones/departamentos
           videoDepto: h.video || (cat[h.id] || []).find(x => x.video)?.video || '',
         })
@@ -555,8 +584,13 @@ function avisosDe(d, fechasVuelo, vueloVenta) {
   if (!d.ida && !fechasVuelo) a.push('No cargaste las fechas (sirven para las noches y para el vuelo).')
   if (d.tipo === 'grupo' && !d.equipaje.length) a.push('No cargaste el equipaje opcional. Si va en la propuesta, escribí: Equipaje: carry on 170000, valija 240000')
   d.hospedajes.forEach(h => {
-    const conPrecio = h.habitaciones.length ? h.habitaciones.every(r => r.venta) : !!h.venta
-    if (h.totalReceta && conPrecio) {
+    // Sin el dueño cargado, la habitación sale de Niara o del detalle y puede no ser la de la receta
+    if (h.duenoSinCargar) a.push(`${h.hDB.nombre}: el dueño de la receta (${h.dueno}) no figura en la plataforma. Revisá que la habitación sea la correcta${h.habitaciones[0] ? ` (quedó ${h.habitaciones[0].hab.nombre})` : ''}.`)
+    if (h.duenoParecido) a.push(`${h.hDB.nombre}: en la hoja leí "${h.dueno}" y usé el departamento de ${h.duenoParecido}. Revisalo.`)
+    // Grupo: el precio es el total de cada familia, no hay un precio por habitación
+    const porFamilia = !!h.valoresFamilia?.length
+    const conPrecio = porFamilia || (h.habitaciones.length ? h.habitaciones.every(r => r.venta) : !!h.venta)
+    if (!porFamilia && h.totalReceta && conPrecio) {
       const suma = totalOpcion(d, h, vueloVenta)
       if (suma !== parseInt(h.totalReceta, 10)) a.push(`${h.hDB.nombre}: la suma (${formato(suma)}) no coincide con el total de la receta (${formato(h.totalReceta)}). Revisá los números.`)
     }
@@ -818,6 +852,8 @@ function lineasDeReceta(r, d) {
   const traslado = parseInt(dig(r.precio_traslado) || 0, 10)
   const priv = combinada ? '' : ', privado'
   if (vuelo && !grupo) l.push(`Vuelo: vende ${vuelo}${dig(r.costo_vuelo) ? `, costo ${dig(r.costo_vuelo)}` : ''}${priv}`)
+  // Grupo: los precios van por familia; del vuelo solo se guarda el costo (interno)
+  if (grupo && dig(r.costo_vuelo)) l.push(`Vuelo: costo ${dig(r.costo_vuelo)}`)
   if (grupo && traslado) l.push('Traslado: ida y vuelta')
   else if (traslado) l.push(`Traslado: ida y vuelta, vende ${traslado}${priv}`)
   l.push(`Moneda: ${r.moneda === 'USD' ? 'dolares' : r.moneda === 'ARS' || !combinada ? 'pesos' : 'dolares'}`)
@@ -840,7 +876,10 @@ function lineasDeReceta(r, d) {
       // Grupo: solo el valor total de cada familia (lo que escribió la receta entre paréntesis); nunca precios de Niara
       const fam = (h.precios_familia || []).map(dig).filter(Boolean)
       const pen = h.pension || (dig(h.desayuno_opcional) ? `Desayuno opcional $${Number(dig(h.desayuno_opcional)).toLocaleString('es-AR')} por persona` : '')
-      l.push(`Hospedaje: ${h.nombre.replace(/[,:]/g, ' ').trim()}${fam.length ? `, familias ${fam.join('/')}` : ''}${dig(h.costo) ? `, costo ${dig(h.costo)}` : ''}${pen ? `, pension ${pen}` : ''}${h.propietario ? `, dueno ${h.propietario}` : ''}${h.detalle ? `, habitacion ${String(h.detalle).replace(/,/g, ' ')}` : ''}`)
+      // El hospedaje guarda un solo costo: si la receta trae uno por familia, es la suma de todos
+      const costos = (h.costos_familia || []).map(dig).filter(Boolean)
+      const costo = costos.length > 1 ? String(costos.reduce((s, x) => s + Number(x), 0)) : dig(h.costo) || costos[0] || ''
+      l.push(`Hospedaje: ${h.nombre.replace(/[,:]/g, ' ').trim()}${fam.length ? `, familias ${fam.join('/')}` : ''}${costo ? `, costo ${costo}` : ''}${pen ? `, pension ${pen}` : ''}${h.propietario ? `, dueno ${h.propietario}` : ''}${h.detalle ? `, habitacion ${String(h.detalle).replace(/,/g, ' ')}` : ''}`)
       continue
     }
     const total = combinada ? 0 : parseInt(dig(h.precio_total) || 0, 10)
@@ -998,7 +1037,7 @@ export default function ChatPropuesta({ hospedajesDB, moneda, vuelo, leyendoVuel
       setDatos(datosRef.current)
     }
     setMsgs(m => [...m, { rol: 'yo', texto: '[Receta adjunta]' }, { rol: 'bot', texto: 'Leyendo la receta...' }])
-    const { receta, error } = await onLeerReceta(f, (datosRef.current.niara || []).map(n => n.nombre))
+    const { receta, error } = await onLeerReceta(f, (datosRef.current.niara || []).map(n => n.nombre), await duenosParaLector(hospedajesDB || []))
     setLeyendoReceta(false)
     const lineas = receta ? lineasDeReceta(receta, datosRef.current) : []
     if (error || !receta || !receta.hospedajes?.length) {
@@ -1087,9 +1126,9 @@ export default function ChatPropuesta({ hospedajesDB, moneda, vuelo, leyendoVuel
             <div key={i} className="rounded-xl border border-gray-100 dark:border-zinc-800 p-3 mb-2 text-sm">
               <p className="font-semibold text-gray-900 dark:text-zinc-100">{h.hDB.nombre}</p>
               {h.habitaciones.map((r, j) => (
-                <p key={j} className="text-gray-600 dark:text-zinc-400">{r.cantidad > 1 ? r.cantidad + ' x ' : ''}{r.hab.nombre}: {r.venta ? `${sim} ${formato(r.venta)}` : <span className="text-amber-600 dark:text-amber-400">falta el precio</span>}</p>
+                <p key={j} className="text-gray-600 dark:text-zinc-400">{r.cantidad > 1 ? r.cantidad + ' x ' : ''}{r.hab.nombre}{!h.valoresFamilia && <>: {r.venta ? `${sim} ${formato(r.venta)}` : <span className="text-amber-600 dark:text-amber-400">falta el precio</span>}</>}</p>
               ))}
-              {!h.habitaciones.length && <p className="text-gray-600 dark:text-zinc-400">{h.venta ? `${sim} ${formato(h.venta)}` : <span className="text-amber-600 dark:text-amber-400">sin habitación ni precio</span>}</p>}
+              {!h.habitaciones.length && !h.valoresFamilia && <p className="text-gray-600 dark:text-zinc-400">{h.venta ? `${sim} ${formato(h.venta)}` : <span className="text-amber-600 dark:text-amber-400">sin habitación ni precio</span>}</p>}
               {h.costo && <p className="text-xs text-gray-500 dark:text-zinc-400">Costo interno: R$ {formato(h.costo)} (no se muestra al cliente)</p>}
               {h.valoresFamilia ? <p className="mt-1 text-gray-900 dark:text-zinc-100 font-semibold tabular-nums">Por familia: {h.valoresFamilia.map(x => `${sim} ${formato(x)}`).join(' · ')}</p> : <p className="mt-1 text-gray-900 dark:text-zinc-100 font-semibold tabular-nums">{h.fijo ? 'Incluido en todas las opciones' : datos.tipo === 'combinada' ? 'Valor del hospedaje' : 'Total de esta opción'}: {sim} {formato(totalOpcion(datos, h, vueloVenta))}{h.etapa ? ` · ${h.etapa}` : ''}</p>}
             </div>

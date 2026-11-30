@@ -103,6 +103,10 @@ const HOSPEDAJE_VACIO = {
 // destino — para ver el margen de ese trayecto puntual (cada destino puede
 // tener un traslado distinto). valor_cliente_traslado_publica decide si ese
 // valor de venta se le muestra al cliente. El neto nunca se exporta al PDF.
+// Frases del catálogo que aclaran que el alojamiento SÍ incluye limpieza
+const limpiezaIncluida = t => !/(no incluye|sin)[^.]{0,30}limpieza|limpieza[^.]{0,20}no (está )?incluid/i.test(t)
+  && /limpieza( diaria)? incluid|limpieza diaria|incluye[^.]{0,30}limpieza/i.test(t)
+
 const DESTINO_VACIO = { salida: '', destino: '', valor_agencia_traslado: '', valor_cliente_traslado: '', valor_cliente_traslado_publica: false }
 const DESTINOS_PRECARGADOS = ['Recife', 'Maragogi', 'Maceió', 'Porto de Galinhas', 'Pipa', 'Tamandaré']
 
@@ -676,7 +680,9 @@ export default function GeneradorPropuesta() {
         pension: spec.pension || (moneda === 'ARS' ? 'Desayuno opcional $12.000 por persona' : moneda === 'USD' ? 'Desayuno opcional USD$ 8 por persona' : 'Sin desayuno'),
         fijo: !!spec.fijo,
         valores_familia: spec.valoresFamilia?.length ? spec.valoresFamilia : null,
-        limpieza_no_incluida: !!spec.limpiezaNoIncluida,
+        // Departamentos: si nada aclara que la limpieza está incluida, se avisa que no lo está (regla de Cristian)
+        limpieza_no_incluida: !!spec.limpiezaNoIncluida || (/departamento/i.test(`${hDB.tipo || ''} ${hDB.nombre || ''}`)
+          && !limpiezaIncluida([hDB.descripcion, ...amenities, ...(spec.habitaciones || []).flatMap(r => [r.hab.descripcion, ...(r.hab.amenities || [])])].join(' . '))),
         tipo_alojamiento: hDB.tipo || '',
         // Descripción del hospedaje (la del catálogo, no la de una habitación puntual) y video de la plataforma
         descripcion_pdf: hDB.descripcion || '',
@@ -898,14 +904,14 @@ export default function GeneradorPropuesta() {
   // Nombres de hospedajes que la receta usa seguido (aunque todavía no estén en el catálogo) + los del catálogo:
   // la IA los usa de guía para leer bien la letra a mano.
   const NOMBRES_FRECUENTES_RECETA = ['Porto Florencia', 'Estação do Sol', 'Recanto do Lobo', 'Chalé Maracaipe', 'Sol y Mar']
-  async function leerRecetaDesdeFoto(archivo, cotizados = []) {
+  async function leerRecetaDesdeFoto(archivo, cotizados = [], duenos = []) {
     const nombresParaReceta = [...new Set([...cotizados, ...NOMBRES_FRECUENTES_RECETA, ...hospedajesDB.map(h => h.nombre)])]
     try {
       const { base64, mediaType } = await archivoAImagenComprimida(archivo, 1800, 0.85)
       let data, error
       for (let intento = 0; intento < 4; intento++) {
         if (intento > 0) await new Promise(r => setTimeout(r, 1000 * (intento + 1)))
-        ;({ data, error } = await extraerReceta(base64, mediaType, nombresParaReceta, cotizados))
+        ;({ data, error } = await extraerReceta(base64, mediaType, nombresParaReceta, cotizados, duenos))
         if (!data?.rateLimited) break
       }
       if (error || data?.error || !data?.receta) return { error: data?.error || error?.message || 'No se pudo leer la receta.' }
@@ -1133,7 +1139,10 @@ export default function GeneradorPropuesta() {
   const componentesPedido = componentesDePedido(pedidoClienteValor)
   const baseVueloTrasladoSimple = (componentesPedido.aereo ? (parseFloat(vuelos[0]?.venta) || 0) : 0)
     + (componentesPedido.traslado ? (parseFloat(vuelos[0]?.traslado_venta) || 0) : 0)
-  const total = tipoPropuesta === 'combinada'
+  // Grupo: no hay precio por hospedaje, el total es la suma de las familias en la primera opción
+  const total = tipoPropuesta === 'grupo'
+    ? (hospedajes[0]?.valores_familia || []).reduce((s, x) => s + (parseFloat(x) || 0), 0)
+    : tipoPropuesta === 'combinada'
     ? hospedajes.reduce((sum, h) => sum + (parseFloat(precioEfectivo(h).precio) || 0), 0)
       + vuelos.reduce((sum, v) => sum + (parseFloat(v.venta) || 0) + (parseFloat(v.traslado_venta) || 0), 0)
     : (baseVueloTrasladoSimple + (parseFloat(precioEfectivo(hospedajes[0] || {}).precio) || 0)

@@ -234,6 +234,8 @@ export const propietariosApi = {
 // getByHospedaje sigue directo (lectura pública, la arma la página del hotel). El resto
 // escribe, pasa por catalogo-interno.
 export const habitacionesApi = {
+  // A qué hospedaje pertenece cada habitación (para cruzarlo con los propietarios)
+  getHospedajeDeCada: () => supabase?.from('hospedaje_habitaciones').select('id, hospedaje_id'),
   getByHospedaje: (hospedajeId) => supabase?.from('hospedaje_habitaciones').select('*').eq('hospedaje_id', hospedajeId).order('nombre'),
   create: (data) => invocarCatalogoInterno('hospedaje_habitaciones', 'create', { data }),
   update: (id, data) => invocarCatalogoInterno('hospedaje_habitaciones', 'update', { id, data }),
@@ -678,10 +680,10 @@ export async function extraerDatosVuelo(imagenBase64, mediaType) {
 
 // ── Leer la foto de la "receta" (hoja a mano del vendedor) con IA ───────────────
 // Mismo manejo de errores que extraerDatosVuelo: un 429/5xx se marca reintentable.
-export async function extraerReceta(imagenBase64, mediaType, nombres = [], cotizados = []) {
+export async function extraerReceta(imagenBase64, mediaType, nombres = [], cotizados = [], duenos = []) {
   if (!supabase) return { error: 'Sin conexión' }
   const { data, error } = await supabase.functions.invoke('leer-receta', {
-    body: { imagenBase64, mediaType, nombres, cotizados },
+    body: { imagenBase64, mediaType, nombres, cotizados, duenos },
     headers: cabeceraPanel(),
     timeout: 60000,
   })

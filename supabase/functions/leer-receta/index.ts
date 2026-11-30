@@ -65,19 +65,23 @@ const ESQUEMA = {
           precio_total: { type: 'string' },
           propietario: { type: 'string' },
           precios_familia: { type: 'array', items: { type: 'string' } },
+          costos_familia: { type: 'array', items: { type: 'string' } },
           desayuno_opcional: { type: 'string' },
           etapa: { type: 'string' },
           detalle: { type: 'string' },
         },
-        required: ['etapa', 'detalle', 'nombre', 'pension', 'costo', 'precio_hospedaje', 'precio_total', 'propietario', 'desayuno_opcional', 'precios_familia'],
+        required: ['etapa', 'detalle', 'nombre', 'pension', 'costo', 'precio_hospedaje', 'precio_total', 'propietario', 'desayuno_opcional', 'precios_familia', 'costos_familia'],
       },
     },
   },
   required: ['cliente', 'tipo_propuesta', 'moneda', 'precio_carry_on', 'precio_valija', 'valijas_despachadas', 'carry_incluido', 'familias', 'etapas', 'adultos', 'edades_menores', 'bebes', 'fecha_ida', 'fecha_vuelta', 'costo_vuelo', 'precio_vuelo', 'precio_traslado', 'hospedajes'],
 }
 
-function construirPrompt(nombres: string[] = [], cotizados: string[] = []): string {
+function construirPrompt(nombres: string[] = [], cotizados: string[] = [], duenos: string[] = []): string {
   const hoy = new Date().toISOString().slice(0, 10)
+  const propietarios = duenos.length
+    ? `\n\nDUEÑOS DE DEPARTAMENTOS CONOCIDOS, por hospedaje (el nombre de persona entre paréntesis junto a un hospedaje suele ser uno de los de ESE hospedaje): ${duenos.join(' | ')}.\nSi el nombre escrito se parece a uno de los dueños de ese hospedaje, devolvé en propietario ese nombre EXACTAMENTE como figura. Si no se parece a ninguno, devolvé lo que leas, sin forzarlo.`
+    : ''
   const lista = nombres.length
     ? `\n\nNOMBRES DE HOSPEDAJES CONOCIDOS (la hoja usa casi siempre alguno de estos, pero la letra a mano es difícil de leer): ${nombres.join(' | ')}.\nSi el nombre escrito se parece claramente a uno de la lista, devolvé ese nombre EXACTAMENTE como figura en la lista. Si no se parece a ninguno, devolvé lo que leas, sin forzarlo a un nombre de la lista.`
     : ''
@@ -91,7 +95,7 @@ function construirPrompt(nombres: string[] = [], cotizados: string[] = []): stri
 3. Hospedajes: una línea por hospedaje con el nombre (a veces con el nombre del dueño entre paréntesis), tres valores en orden: (a) el COSTO en reales, antes de la flecha; (b) el precio de venta del hospedaje solo, en pesos, después de la flecha; (c) ENTRE PARÉNTESIS al final, el PRECIO TOTAL de esa opción en pesos (hospedaje + vuelo + traslado), que es el que ve el cliente. Un monto más chico entre paréntesis DEBAJO de (b), como "(12000)", es el precio del desayuno OPCIONAL por persona, en pesos. Un círculo o paréntesis con 1/2, P/C o ALL indica la pensión.
 Al pie suele haber un monto suelto (ej: "100.000" o "Traslados: 200 USD"): es el traslado.
 
-EN UN GRUPO (arriba dice GRUPO): varias familias viajan juntas. Arriba figuran las familias con un círculo F1, F2, F3 y su composición (ej: "F2: 3 adultos + 1 (12 años)"). El vuelo se escribe una vez, con el precio de cada familia: ignoralo. Cada hospedaje tiene el costo en reales y, por cada familia, el precio de venta y ENTRE PARÉNTESIS el PRECIO TOTAL de esa familia (vuelo + hospedaje + traslado). Ese total entre paréntesis es lo único que importa: va en precios_familia, uno por familia en el orden F1, F2, F3. Un "(c/caf)" al lado del nombre es desayuno incluido; un nombre propio entre paréntesis es el dueño. El monto al pie "Traslados 150.000 p/flia" es el traslado por familia: va en precio_traslado. IGNORÁ cualquier otro texto o número suelto (como los montos de equipaje o lo escrito al costado de una familia): precio_carry_on y precio_valija vacíos en un grupo.
+EN UN GRUPO (arriba dice GRUPO): varias familias viajan juntas. Arriba figuran las familias con un círculo F1, F2, F3 y su composición (ej: "F2: 3 adultos + 1 (12 años)"). En una familia, el paréntesis que sigue a "+ 1" es SIEMPRE la edad del menor, aunque la abreviatura manuscrita parezca "nn" (noches): nunca dejes afuera a ese menor. El vuelo se escribe una vez: el número que está antes de la llave o la flecha es el COSTO del vuelo de todo el grupo y va en costo_vuelo (solo dígitos); los precios de venta del vuelo por familia ignoralos (precio_vuelo vacío). Cada hospedaje tiene el costo en reales y, por cada familia, el precio de venta y ENTRE PARÉNTESIS el PRECIO TOTAL de esa familia (vuelo + hospedaje + traslado). El total entre paréntesis es el que ve el cliente: va en precios_familia, uno por familia en el orden F1, F2, F3. El costo en reales es interno: si cada familia tiene el suyo (un número antes de cada flecha), van en costos_familia en el mismo orden y costo queda vacío; si hay un solo costo para todo el hospedaje (un número del que salen las líneas a las familias), va en costo y costos_familia queda vacío. Un "(c/caf)" al lado del nombre es desayuno incluido; un nombre propio entre paréntesis es el dueño. El monto al pie "Traslados 150.000 p/flia" es el traslado por familia: va en precio_traslado. IGNORÁ cualquier otro texto o número suelto (como los montos de equipaje o lo escrito al costado de una familia): precio_carry_on y precio_valija vacíos en un grupo.
 
 EN UNA COMBINADA UNI: es como la combinada pero el destino con VARIOS hospedajes trae, en cada línea, el costo en reales antes de la flecha, el precio de venta en pesos después de la flecha y ENTRE PARÉNTESIS el PRECIO TOTAL de esa opción (ese hospedaje + vuelo + traslados + el hospedaje fijo del otro destino). El destino con UN SOLO hospedaje (el fijo) no tiene total entre paréntesis: lleva el costo, el precio de venta y a veces un círculo con 1/2, P/C o ALL (la pensión). Junto al precio del vuelo puede decir "c/1 despachada" (una valija despachada incluida). Un texto entre paréntesis como "(c/café)" o "(c/desayuno)" significa desayuno incluido; un nombre propio entre paréntesis (ej: "(Robson)") es el dueño.
 
@@ -123,12 +127,13 @@ Devolvé:
   - desayuno_opcional: el monto entre paréntesis debajo del precio (b), como "(12000)", solo dígitos (ej: "12000"); vacío si no hay.
   - etapa: solo en combinada o combinada uni, el destino al que pertenece (igual al nombre usado en etapas); vacío en simple.
   - precios_familia: solo en un grupo, el precio total entre paréntesis de cada familia, solo dígitos y en orden (ej: ["6085000", "8689000", "7499000"]). Lista vacía si no es un grupo.
+  - costos_familia: solo en un grupo y solo si cada familia tiene su propio costo en reales, solo dígitos y en orden (ej: ["11202", "14777", "12910"]). Lista vacía en los demás casos.
   - detalle: el texto entre paréntesis junto al nombre, si es de la unidad (ej: "307", "suite clásica"); vacío si no hay.
   - propietario: el nombre entre paréntesis junto al hospedaje si es el de una persona (ej: "Kenwi"); vacío si no hay.
-Si algo no se lee con certeza, dejalo vacío (o 0 en números) en vez de inventarlo.${prioridad}${lista}`
+Si algo no se lee con certeza, dejalo vacío (o 0 en números) en vez de inventarlo.${prioridad}${propietarios}${lista}`
 }
 
-async function llamarGemini(model: string, imagenBase64: string, mediaType: string | undefined, nombres: string[], cotizados: string[]) {
+async function llamarGemini(model: string, imagenBase64: string, mediaType: string | undefined, nombres: string[], cotizados: string[], duenos: string[]) {
   return await fetch('https://generativelanguage.googleapis.com/v1beta/interactions', {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-goog-api-key': GEMINI_API_KEY ?? '', 'Api-Revision': '2026-05-20' },
@@ -136,7 +141,7 @@ async function llamarGemini(model: string, imagenBase64: string, mediaType: stri
       model,
       input: [
         { type: 'image', mime_type: mediaType || 'image/jpeg', data: imagenBase64 },
-        { type: 'text', text: construirPrompt(nombres, cotizados) },
+        { type: 'text', text: construirPrompt(nombres, cotizados, duenos) },
       ],
       response_format: { type: 'text', mime_type: 'application/json', schema: ESQUEMA },
       // Letra a mano: acá conviene que piense más que en una captura impresa
@@ -145,7 +150,7 @@ async function llamarGemini(model: string, imagenBase64: string, mediaType: stri
   })
 }
 
-async function llamarClaude(imagenBase64: string, mediaType: string | undefined, nombres: string[], cotizados: string[]) {
+async function llamarClaude(imagenBase64: string, mediaType: string | undefined, nombres: string[], cotizados: string[], duenos: string[]) {
   return await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-api-key': ANTHROPIC_API_KEY ?? '', 'anthropic-version': '2023-06-01' },
@@ -158,7 +163,7 @@ async function llamarClaude(imagenBase64: string, mediaType: string | undefined,
         role: 'user',
         content: [
           { type: 'image', source: { type: 'base64', media_type: mediaType || 'image/jpeg', data: imagenBase64 } },
-          { type: 'text', text: construirPrompt(nombres, cotizados) },
+          { type: 'text', text: construirPrompt(nombres, cotizados, duenos) },
         ],
       }],
     }),
@@ -173,15 +178,16 @@ serve(async (req) => {
   if (!(await sesionPanelValida(req))) return json({ error: 'Sesión del panel no válida. Volvé a entrar.' }, 401)
 
   try {
-    const { imagenBase64, mediaType, nombres: nombresIn, cotizados: cotizadosIn } = await req.json()
+    const { imagenBase64, mediaType, nombres: nombresIn, cotizados: cotizadosIn, duenos: duenosIn } = await req.json()
+    const duenos: string[] = Array.isArray(duenosIn) ? duenosIn.map((n: unknown) => String(n).slice(0, 400)).filter(Boolean).slice(0, 120) : []
     const cotizados: string[] = Array.isArray(cotizadosIn) ? cotizadosIn.map((n: unknown) => String(n)).filter(Boolean).slice(0, 40) : []
     const nombres: string[] = Array.isArray(nombresIn) ? nombresIn.map((n: unknown) => String(n)).filter(Boolean).slice(0, 400) : []
     if (!imagenBase64) return json({ error: 'Falta la imagen.' }, 400)
 
-    let res = await llamarGemini(GEMINI_MODEL, imagenBase64, mediaType, nombres, cotizados)
+    let res = await llamarGemini(GEMINI_MODEL, imagenBase64, mediaType, nombres, cotizados, duenos)
     if (!res.ok && (res.status === 429 || res.status >= 500)) {
       console.error(`Gemini error con ${GEMINI_MODEL}:`, res.status, await res.text())
-      res = await llamarGemini(GEMINI_MODEL_RESPALDO, imagenBase64, mediaType, nombres, cotizados)
+      res = await llamarGemini(GEMINI_MODEL_RESPALDO, imagenBase64, mediaType, nombres, cotizados, duenos)
     }
 
     const transitorio = !res.ok && (res.status === 429 || res.status >= 500)
@@ -189,7 +195,7 @@ serve(async (req) => {
 
     if (transitorio && ANTHROPIC_API_KEY) {
       console.error('Gemini error (respaldo):', res.status, textoError)
-      const resClaude = await llamarClaude(imagenBase64, mediaType, nombres, cotizados)
+      const resClaude = await llamarClaude(imagenBase64, mediaType, nombres, cotizados, duenos)
       if (resClaude.ok) {
         const d = await resClaude.json()
         const uso = d?.content?.find((c: any) => c.type === 'tool_use')

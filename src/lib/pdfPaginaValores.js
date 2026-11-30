@@ -48,7 +48,15 @@ function agregarLink(page, doc, { x, y, width, height }, url) {
 const limpio = t => String(t ?? '').replace(/→/g, '>')
 
 function partir(texto, font, size, ancho) {
-  const palabras = limpio(texto).split(/\s+/).filter(Boolean)
+  // Un guion suelto ("Maragogi - aeropuerto") va pegado a las palabras de al lado: si el renglón empezara
+  // con él parecería un ítem nuevo
+  const palabras = []
+  let unir = false
+  for (const p of limpio(texto).split(/\s+/).filter(Boolean)) {
+    if (p === '-' && palabras.length) { palabras[palabras.length - 1] += ' -'; unir = true }
+    else if (unir) { palabras[palabras.length - 1] += ` ${p}`; unir = false }
+    else palabras.push(p)
+  }
   const lineas = []
   let actual = ''
   for (const p of palabras) {
@@ -100,11 +108,23 @@ export async function agregarPaginaValores(doc, plantillaDoc, bebas, helv, _helv
 
   await nuevaPagina(true)
 
+  // Debajo del nombre: comida y habitación. Si no entran en un renglón a tamaño normal van en dos, en vez de
+  // achicarse hasta quedar ilegibles
+  const renglonesSub = f => {
+    const info = String(f.sub || '').toUpperCase()
+    if (!info) return []
+    const partes = info.split(' · ')
+    if (partes.length < 2 || bebas.widthOfTextAtSize(limpio(info), 11.5) <= BW * 0.52) return [info]
+    return [partes[0], partes.slice(1).join(' · ')]
+  }
+  const extraFila = f => (renglonesSub(f).length > 1 ? 11 : 0)
+
   // Alto aproximado de todo: si se pasa por poco de una hoja, se compacta para no dejar una segunda casi vacía
   const nFilas = datos.secciones.reduce((s, sec) => s + sec.filas.length, 0)
+  const altoExtra = datos.secciones.reduce((s, sec) => s + sec.filas.reduce((t, f) => t + extraFila(f), 0), 0)
   const altoEstimado = (datos.resumen ? 20 : 0)
     + (datos.explicacion ? 45 + partir(datos.explicacion, helv, 8.5, BW).length * 11 : datos.subtitulo ? 24 : 0)
-    + (datos.base ? 70 : 0) + datos.secciones.length * 38 + nFilas * 40
+    + (datos.base ? 70 : 0) + datos.secciones.length * 38 + nFilas * 40 + altoExtra
     + (datos.equipaje?.length ? 98 : 0)
     + (datos.incluye?.length ? 32 + datos.incluye.reduce((s, t) => s + partir(String(t).toUpperCase(), bebas, 12.5, BW - 12).length, 0) * 13 : 0)
     + (datos.catalogoUrl ? 68 : 0) + (datos.notaAparte ? 22 : 12)
@@ -167,9 +187,11 @@ export async function agregarPaginaValores(doc, plantillaDoc, bebas, helv, _helv
     const filas = sec.filas
     let i = 0
     while (i < filas.length) {
-      if (y - ALTO_HEAD - ALTO_FILA < PISO) await nuevaPagina(false)
-      const entran = Math.max(1, Math.floor((y - ALTO_HEAD - PISO) / ALTO_FILA))
-      const tramo = filas.slice(i, i + entran)
+      if (y - ALTO_HEAD - ALTO_FILA - extraFila(filas[i]) < PISO) await nuevaPagina(false)
+      let libre = y - ALTO_HEAD - PISO
+      let j = i
+      while (j < filas.length && (j === i || ALTO_FILA + extraFila(filas[j]) <= libre)) { libre -= ALTO_FILA + extraFila(filas[j]); j++ }
+      const tramo = filas.slice(i, j)
       rect(BX0, y - ALTO_HEAD, BW, ALTO_HEAD, NAVY)
       texto(sec.titulo, BX0 + PAD, y - 16, achicar(sec.titulo, bebas, 13, BW * 0.5, 9), bebas, CREMA)
       if (sec.colMedia) texto(sec.colMedia, X_MEDIO, y - 16, 12, bebas, CREMA)
@@ -177,15 +199,21 @@ export async function agregarPaginaValores(doc, plantillaDoc, bebas, helv, _helv
       y -= ALTO_HEAD
       tramo.forEach((f, k) => {
         // El sombreado deja libre 1 punto arriba para que se vea la línea del renglón anterior
-        if ((i + k) % 2 === 1) rect(BX0, y - ALTO_FILA, BW, ALTO_FILA - 1, CREMA_OSCURO)
+        const alto = ALTO_FILA + extraFila(f)
+        if ((i + k) % 2 === 1) rect(BX0, y - alto, BW, alto - 1, CREMA_OSCURO)
         const nombre = f.nombre.toUpperCase()
         texto(nombre, BX0 + PAD, y - 17 + d, achicar(nombre, bebas, 16, BW * 0.52, 9), bebas)
-        const info = String(f.sub || '').toUpperCase()
-        if (info) texto(info, BX0 + PAD, y - 31 + d * 1.5, achicar(info, bebas, 11.5, BW * 0.52, 7), bebas)
-        if (f.medio) texto(String(f.medio).toUpperCase(), X_MEDIO, y - 23 + d, achicar(String(f.medio).toUpperCase(), bebas, 13, BW * 0.2, 8), bebas)
+        renglonesSub(f).forEach((info, r) => texto(info, BX0 + PAD, y - 31 + d * 1.5 - r * 11, achicar(info, bebas, 11.5, BW * 0.52, 7), bebas))
+        if (f.medio) {
+          // Un texto largo ("Desayuno opcional $12.000 por persona") va en dos renglones, no achicado
+          const medio = String(f.medio).toUpperCase()
+          const anchoMedio = BW * 0.2
+          const partes = bebas.widthOfTextAtSize(limpio(medio), 13) <= anchoMedio ? [medio] : partir(medio, bebas, 12, anchoMedio).slice(0, 3)
+          partes.forEach((l, r) => texto(l, X_MEDIO, y - 23 + d + (partes.length - 1) * 6 - r * 12, achicar(l, bebas, partes.length > 1 ? 12 : 13, anchoMedio, 8), bebas))
+        }
         if (f.monto) derecha(f.monto, BX1 - PAD, y - (f.nota ? 20 : 24) + d, 17, bebas)
         if (f.monto && f.nota) derecha(String(f.nota).toUpperCase(), BX1 - PAD, y - 33 + d * 1.5, 10.5, bebas)
-        y -= ALTO_FILA
+        y -= alto
         linea(y)
       })
       i += tramo.length
@@ -341,7 +369,9 @@ function armarIncluye({ tipo, vuelo, grupos, destinos }) {
     grupos.forEach(g => {
       const f0 = g[0] || {}
       if (!f0.noches) return
-      if (g.length === 1 && f0.fijo) l.push(`${f0.noches} noches en ${f0.nombre}, en ${f0.destino}${textoPension(f0.pension) ? ', ' + textoPension(f0.pension) : ''}.`)
+      // "Praia Dourada Resort Maragogi, en Maragogi" repite el destino: si el nombre ya lo trae, no se agrega
+      const enDestino = String(f0.nombre || '').toLowerCase().includes(String(f0.destino || '').toLowerCase()) ? '' : `, en ${f0.destino}`
+      if (g.length === 1 && f0.fijo) l.push(`${f0.noches} noches en ${f0.nombre}${enDestino}${textoPension(f0.pension) ? ', ' + textoPension(f0.pension) : ''}.`)
       else l.push(`${f0.noches} noches en ${f0.destino}, ${tipo === 'combinada_uni' || tipo === 'grupo' ? 'en la opción que se elija' : 'en una de las opciones'}.`)
     })
   }
@@ -367,7 +397,8 @@ function armarExplicacion({ tipo, grupos, pas, noches }) {
     const partes = grupos.map(g => {
       const f0 = g[0] || {}
       const fijo = g.length === 1 && f0.fijo
-      return `las ${f0.noches || ''} noches en ${f0.destino}${fijo && textoPension(f0.pension) ? ' ' + textoPension(f0.pension) : ''}`
+      // En medio de la frase la comida va entre paréntesis: "con media pensión (desayuno y cena)"
+      return `las ${f0.noches || ''} noches en ${f0.destino}${fijo && textoPension(f0.pension) ? ' ' + textoPension(f0.pension).replace(/: (.+)$/, ' ($1)') : ''}`
     })
     return `Lo único que se elige es el hospedaje de ${dv}. Cada valor es el total del paquete para los ${pas} pasajeros: aéreos, ${partes.join(', ')} y todos los traslados${fijos.length ? '' : ''}.`
   }

@@ -299,8 +299,11 @@ export async function agregarPaginaHospedajes(doc, plantillaDoc, bebas, helv, gr
     const textoNoches = h.noches
       ? `${h.noches} NOCHES${opciones.conFechas && h.fecha_entrada && h.fecha_salida ? ` · DEL ${diaCorto(h.fecha_entrada)} AL ${diaCorto(h.fecha_salida)}` : ':'}`
       : 'NOCHES:'
-    escribir(textoNoches, s.infoX, y, ajustar(textoNoches, s.infoSize), NAVY_TXT, bebas); y -= s.infoGap
-    if (h.incluye && y >= piso) { escribir(h.incluye, s.infoX, y, ajustar(h.incluye, s.infoSize), NAVY_TXT, bebas); y -= s.infoGap }
+    // Con comida, limpieza y habitación no entra todo sin achicar el recuadro del precio: noches e incluye van juntos
+    const juntar = h.incluye && h.limpieza_no_incluida && (habitacionesElegidas.length === 1 || h.habitacion_nombre)
+    const renglonNoches = juntar ? `${textoNoches.replace(/:$/, '')} · ${h.incluye}` : textoNoches
+    escribir(renglonNoches, s.infoX, y, ajustar(renglonNoches, s.infoSize), NAVY_TXT, bebas); y -= s.infoGap
+    if (!juntar && h.incluye && y >= piso) { escribir(h.incluye, s.infoX, y, ajustar(h.incluye, s.infoSize), NAVY_TXT, bebas); y -= s.infoGap }
     // Servicios tildados (Desayuno/Desayuno opcional/Media Pensión/Pensión
     // Completa/Servicio de Limpieza) — SIEMPRE se imprime, sin el chequeo de
     // espacio (y >= piso) que tienen las demás líneas opcionales: es

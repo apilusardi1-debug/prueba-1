@@ -12,7 +12,8 @@ const SIMBOLO = { BRL: 'R$', USD: 'U$D', ARS: 'ARS$' }
 
 const DATOS_VACIOS = {
   cliente: '', adultos: null, edades: [], bebes: [], ida: '', vuelta: '',
-  traslado: null, vuelo: null, hospedajes: [], moneda: null,
+  traslado: null, vuelo: null, hospedajes: [], moneda: null, // la moneda la elige siempre el vendedor
+  monedaReceta: null, // la que parece tener la receta, solo para avisar si no coincide con la elegida
   niara: [], // lo cotizado en los links de Niara (puede haber varios): { nombre del hotel, habitacion, pension }
   tipo: 'simple', // 'simple' o 'combinada' (dos destinos, una etapa por destino)
   etapas: [], // combinada: { destino, ida, vuelta }
@@ -32,6 +33,15 @@ const INTRO = `Para armar la propuesta:
 La receta se lee sola: pasajeros, hospedajes y precios. De Niara se toma la habitación de cada hospedaje, y las fotos y servicios salen del catálogo.
 
 Si preferís, también podés cargar los datos a mano (botón "Insertar plantilla").`
+
+const PREGUNTA_MONEDA = {
+  pregunta: '¿Vamos a cotizar en pesos o en dólares?',
+  chips: [
+    { texto: 'Pesos', linea: 'Moneda: pesos', mostrar: 'Pesos' },
+    { texto: 'Dólares', linea: 'Moneda: dolares', mostrar: 'Dólares' },
+  ],
+}
+const mensajesIniciales = (...antes) => [...antes, { rol: 'bot', texto: INTRO }, { rol: 'bot', ...PREGUNTA_MONEDA }]
 
 // Hospedajes del catálogo cuya limpieza no está incluida (se cobra aparte). También se puede escribir "limpieza no incluida" en la línea del hospedaje.
 const LIMPIEZA_NO_INCLUIDA = ['oka residence']
@@ -439,8 +449,6 @@ async function procesar(texto, d0, cat, catalogo) {
         d.bebes = d.edades.map(() => false)
         ent.push(`Pasajeros: ${d.adultos} adultos, ${d.edades.length} menores${d.edades.length ? ` (edades ${d.edades.join(' y ')})` : ''} (de la cotización)`)
       }
-      const mon = data.hospedajes[0].moneda
-      if (!d.moneda && (mon === 'USD' || mon === 'BRL' || mon === 'ARS')) d.moneda = mon
     } else if (k.startsWith('hosped')) {
       const partes = v.split(',')
       const nombre = partes[0]
@@ -567,6 +575,7 @@ async function procesar(texto, d0, cat, catalogo) {
 function faltantes(d, hayVuelo) {
   const f = []
   if (!d.cliente) f.push('el cliente')
+  if (!d.moneda) f.push('la moneda (pesos o dólares)')
   if (d.adultos == null && !d.edades.length) f.push('los pasajeros')
   const sinEdad = d.edades.filter((e, i) => !e && !d.bebes[i]).length
   if (sinEdad) f.push(sinEdad === 1 ? 'la edad del menor (ej: Pasajeros: 2 adultos, 1 niño 6; o bebé si es menor de 1 año)' : 'las edades de los menores')
@@ -581,6 +590,7 @@ function faltantes(d, hayVuelo) {
 
 function avisosDe(d, fechasVuelo, vueloVenta) {
   const a = []
+  if (d.moneda && d.monedaReceta && d.moneda !== d.monedaReceta) a.push(`Elegiste ${d.moneda === 'USD' ? 'dólares' : 'pesos'}, pero los precios de la receta parecen estar en ${d.monedaReceta === 'USD' ? 'dólares' : 'pesos'}. Revisalo antes de generar.`)
   if (!d.ida && !fechasVuelo) a.push('No cargaste las fechas (sirven para las noches y para el vuelo).')
   if (d.tipo === 'grupo' && !d.equipaje.length) a.push('No cargaste el equipaje opcional. Si va en la propuesta, escribí: Equipaje: carry on 170000, valija 240000')
   d.hospedajes.forEach(h => {
@@ -783,7 +793,7 @@ function Mensaje({ m, onChip, hospedajesDB }) {
 
 // Resumen ordenado de lo que quedó cargado después de leer una receta: título, datos del viaje y
 // hospedajes cargados (lo que falta va aparte, en "Por resolver").
-function armarResumenReceta(d, sim, moneda, vuelo) {
+function armarResumenReceta(d, sim, vuelo) {
   const dmy = fechaCorta
   const ida = vuelo?.ida_fecha || d.ida
   const vta = vuelo?.vuelta_fecha || d.vuelta
@@ -796,7 +806,7 @@ function armarResumenReceta(d, sim, moneda, vuelo) {
   if (d.tipo === 'grupo') d.familias.forEach((f, i) => datos.push([`Familia ${i + 1}`, descFamilia(f)]))
   if (ida && vta) datos.push(['Fechas', `${dmy(ida)} al ${dmy(vta)} · ${noches(ida, vta)} noches${vuelo?.ida_fecha ? ' (las del vuelo)' : ''}`])
   if ((d.tipo === 'combinada' || d.tipo === 'combinada_uni') && d.etapas.length) datos.push(['Etapas', d.etapas.map(e => `${e.destino} ${noches(e.ida, e.vuelta)} noches`).join(' · ')])
-  datos.push(['Moneda', moneda === 'USD' ? 'Dólares' : moneda === 'BRL' ? 'Reales' : 'Pesos argentinos'])
+  datos.push(['Moneda', d.moneda === 'USD' ? 'Dólares' : d.moneda === 'BRL' ? 'Reales' : d.moneda === 'ARS' ? 'Pesos argentinos' : 'Falta elegir'])
   const v = d.vuelo ? parseInt(d.vuelo.venta || 0, 10) : 0
   const t = d.traslado ? parseInt(d.traslado.venta || 0, 10) : 0
   if (d.tipo === 'combinada' && (v || t)) datos.push(['Vuelo y traslados', `${sim} ${formato(v)} + ${sim} ${formato(t)} · base ${sim} ${formato(v + t)}`])
@@ -856,7 +866,6 @@ function lineasDeReceta(r, d) {
   if (grupo && dig(r.costo_vuelo)) l.push(`Vuelo: costo ${dig(r.costo_vuelo)}`)
   if (grupo && traslado) l.push('Traslado: ida y vuelta')
   else if (traslado) l.push(`Traslado: ida y vuelta, vende ${traslado}${priv}`)
-  l.push(`Moneda: ${r.moneda === 'USD' ? 'dolares' : r.moneda === 'ARS' || !combinada ? 'pesos' : 'dolares'}`)
   if (parseInt(r.valijas_despachadas || 0, 10) > 0 || r.carry_incluido) l.push(`Equipaje incluido:${r.carry_incluido ? ' carry on' : ''}${parseInt(r.valijas_despachadas || 0, 10) > 0 ? ` valija ${parseInt(r.valijas_despachadas, 10)}` : ''}`)
   if (uni) {
     for (const e of r.etapas || []) {
@@ -893,7 +902,7 @@ function lineasDeReceta(r, d) {
   return l
 }
 
-export default function ChatPropuesta({ hospedajesDB, moneda, vuelo, leyendoVuelo, errorVuelo, onLeerVuelo, onLeerReceta, onGenerar, onPasarAlFormulario, generando, error, exito }) {
+export default function ChatPropuesta({ hospedajesDB, vuelo, leyendoVuelo, errorVuelo, onLeerVuelo, onLeerReceta, onGenerar, onPasarAlFormulario, generando, error, exito }) {
   const [msgs, setMsgs] = useState([])
   const [datos, setDatos] = useState(DATOS_VACIOS)
   const [texto, setTexto] = useState('')
@@ -909,12 +918,11 @@ export default function ChatPropuesta({ hospedajesDB, moneda, vuelo, leyendoVuel
   const leyendoPrevio = useRef(false)
 
   const hayVuelo = !!(vuelo?.origen_ciudad || vuelo?.destino_ciudad)
-  const monedaEf = datos.moneda || moneda
-  const sim = SIMBOLO[monedaEf] || ''
+  const sim = SIMBOLO[datos.moneda] || ''
   const faltan = faltantes(datos, hayVuelo)
   const vueloVenta = datos.vuelo ? parseInt(datos.vuelo.venta || 0, 10) : (parseFloat(vuelo?.venta) || 0)
 
-  useEffect(() => { setMsgs([{ rol: 'bot', texto: INTRO }]) }, [])
+  useEffect(() => { setMsgs(mensajesIniciales()) }, [])
   useEffect(() => { finRef.current?.scrollIntoView({ block: 'end' }) }, [msgs, pensando])
 
   // Al terminar de leer la captura del vuelo, el chat avisa qué leyó
@@ -933,7 +941,7 @@ export default function ChatPropuesta({ hospedajesDB, moneda, vuelo, leyendoVuel
     if (!exito) return
     datosRef.current = DATOS_VACIOS
     setDatos(DATOS_VACIOS)
-    setMsgs([{ rol: 'bot', texto: 'Propuesta generada y guardada. Podés empezar otra.' }, { rol: 'bot', texto: INTRO }])
+    setMsgs(mensajesIniciales({ rol: 'bot', texto: 'Propuesta generada y guardada. Podés empezar otra.' }))
   }, [exito])
 
   function calcularSug(valor, caret) {
@@ -981,13 +989,14 @@ export default function ChatPropuesta({ hospedajesDB, moneda, vuelo, leyendoVuel
       const r = await procesar(contenido, datosRef.current, catRef.current, hospedajesDB || [])
       datosRef.current = r.datos
       setDatos(r.datos)
-      const monedaR = r.datos.moneda || moneda
-      const simR = SIMBOLO[monedaR] || ''
+      const simR = SIMBOLO[r.datos.moneda] || ''
       const msg = { rol: 'bot', ent: r.ent, no: r.no, pendientes: r.pendientes, habPend: r.habPend, sim: simR }
-      if (opc?.receta) msg.receta = armarResumenReceta(r.datos, simR, monedaR, vuelo)
+      if (opc?.receta) msg.receta = armarResumenReceta(r.datos, simR, vuelo)
       if (r.ambiguos.length) {
         msg.pregunta = 'Encontré varias opciones, ¿cuál?'
         msg.chips = r.ambiguos[0].opciones.map(n => ({ texto: n, linea: r.ambiguos[0].armar(n) }))
+      } else if (!r.datos.moneda) {
+        Object.assign(msg, PREGUNTA_MONEDA)
       } else {
         const ult = r.datos.hospedajes[r.datos.hospedajes.length - 1]
         const habs = ult ? (catRef.current[ult.hDB.id] || []) : []
@@ -1020,7 +1029,7 @@ export default function ChatPropuesta({ hospedajesDB, moneda, vuelo, leyendoVuel
   function reiniciar() {
     datosRef.current = DATOS_VACIOS
     setDatos(DATOS_VACIOS)
-    setMsgs([{ rol: 'bot', texto: INTRO }])
+    setMsgs(mensajesIniciales())
   }
 
   // Foto de la receta: la IA la lee y se convierte en las mismas líneas que escribiría el
@@ -1040,6 +1049,7 @@ export default function ChatPropuesta({ hospedajesDB, moneda, vuelo, leyendoVuel
     const { receta, error } = await onLeerReceta(f, (datosRef.current.niara || []).map(n => n.nombre), await duenosParaLector(hospedajesDB || []))
     setLeyendoReceta(false)
     const lineas = receta ? lineasDeReceta(receta, datosRef.current) : []
+    if (receta) datosRef.current = { ...datosRef.current, monedaReceta: ['USD', 'ARS'].includes(receta.moneda) ? receta.moneda : null }
     if (error || !receta || !receta.hospedajes?.length) {
       setMsgs(m => [...m, { rol: 'bot', texto: `${error || 'No entendí la receta.'} Probá con otra foto más clara, o pegá el link de la cotización de Niara:  Niara: https://...` }])
       return

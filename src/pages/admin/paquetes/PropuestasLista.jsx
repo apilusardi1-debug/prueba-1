@@ -56,6 +56,16 @@ function totalFamilias(h) {
   return (h?.valores_familia || []).reduce((sum, v) => sum + (parseFloat(v) || 0), 0)
 }
 
+// Una combinada no tiene un total mientras haya hospedajes (o vuelos) para elegir:
+// recién queda uno cuando se marca lo que eligió el cliente
+function textoTotal(p) {
+  if (p.tipo_propuesta === 'combinada' || p.tipo_propuesta === 'combinada_uni') {
+    const destinos = (p.hospedajes_detalle || []).map(h => h.destino || '')
+    if ((p.vuelos || []).length > 1 || new Set(destinos).size < destinos.length) return 'Según elección'
+  }
+  return formatPrecio(p.total, p.moneda)
+}
+
 const ORDENES = {
   fecha_desc: { label: 'Más recientes primero', fn: (a, b) => new Date(b.created_at) - new Date(a.created_at) },
   fecha_asc: { label: 'Más antiguas primero', fn: (a, b) => new Date(a.created_at) - new Date(b.created_at) },
@@ -608,7 +618,7 @@ export default function PropuestasLista({ estado }) {
                       {hospedajes.length > 1 && <span>{hospedajes.length} opciones</span>}
                     </td>
                     <td className="px-5 py-3 text-gray-700 dark:text-zinc-300 text-xs font-medium whitespace-nowrap">
-                      {formatPrecio(p.total, p.moneda)}
+                      {textoTotal(p)}
                     </td>
                     <td className="px-5 py-3 text-gray-500 dark:text-zinc-400 text-xs whitespace-nowrap">
                       {fechaTexto(p)}
@@ -722,7 +732,7 @@ export default function PropuestasLista({ estado }) {
                           {hospedajes.length >= 1 && <span className="truncate block">{hospedajes[0].nombre}</span>}
                         </td>
                         <td className="px-5 py-3 text-gray-700 dark:text-zinc-300 text-xs font-medium whitespace-nowrap">
-                          {formatPrecio(p.total, p.moneda)}
+                          {textoTotal(p)}
                         </td>
                         <td className="px-5 py-3">
                           <div className="flex items-center justify-end gap-3">

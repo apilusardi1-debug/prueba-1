@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
-import { Link, Outlet, useLocation, useSearchParams } from 'react-router-dom'
+import { Link, Outlet, ScrollRestoration, useLocation, useSearchParams } from 'react-router-dom'
 import { useLang, useTextos } from '../../context/LanguageContext.jsx'
 import { useSiteConfig } from '../../context/SiteConfigContext.jsx'
 import { languages } from '../../lib/i18n.js'
@@ -97,6 +97,8 @@ export default function PublicLayout() {
 
   return (
     <SeleccionPaseosProvider>
+    {/* Cada página nueva se abre arriba de todo; con "atrás" se vuelve a la altura donde se estaba */}
+    <ScrollRestoration />
     <div className="min-h-screen bg-surface overflow-x-hidden">
 
       {/* Header */}

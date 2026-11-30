@@ -5,7 +5,7 @@ import { destinosEn } from '../../data/destinosTraducciones.js'
 import { excursionesApi, normalizarExcursion } from '../../lib/supabase.js'
 import { useLang, useTextos } from '../../context/LanguageContext.jsx'
 import { useSiteConfig } from '../../context/SiteConfigContext.jsx'
-import { BTN_PRINCIPAL, BTN_SECUNDARIO, BTN_SECUNDARIO_OSCURO } from '../../components/public/botones.js'
+import { BTN_PRINCIPAL, BTN_SECUNDARIO } from '../../components/public/botones.js'
 import { useSeo } from '../../lib/seo.js'
 
 
@@ -15,7 +15,7 @@ const TEXTOS = {
     epoca: n => `¿Cuál es la mejor época para viajar a ${n}?`, verVideo: 'Ver video', playas: 'Las playas que no te podés perder',
     vistazo: n => `Un vistazo a ${n}`, cerrarVideo: 'Cerrar video', sinFoto: 'Sin foto', tipos: { Pousada: 'Posada' },
     noEncontrado: 'Destino no encontrado', volver: '← Volver a destinos', waConsulta: n => `Hola! Quiero consultar por un viaje a ${n}`,
-    brasil: 'Brasil', verPaquetes: 'Ver paquetes', consultar: 'Consultar disponibilidad',
+    brasil: 'Brasil', consultar: 'Consultar disponibilidad',
     guiaTitulo: '¿Dónde alojarte en Porto?', guiaTexto: 'Muro Alto, Cupe, el centro o Maracaípe: te contamos cómo es cada zona para que elijas la tuya.', guiaBoton: 'Ver la guía de zonas', pronto: n => `Muy pronto en ${n}`,
     prontoTexto: 'Estamos armando paquetes y hospedajes para este destino. Escribinos y te ayudamos a organizar tu viaje a medida.',
     consulta: 'Consultá disponibilidad', aMedida: n => `¿Querés armar tu viaje a ${n} a medida?`, hablar: 'Hablar por WhatsApp',
@@ -25,7 +25,7 @@ const TEXTOS = {
     epoca: n => `Qual é a melhor época para viajar a ${n}?`, verVideo: 'Ver vídeo', playas: 'As praias que você não pode perder',
     vistazo: n => `Um olhar sobre ${n}`, cerrarVideo: 'Fechar vídeo', sinFoto: 'Sem foto', tipos: { Departamento: 'Apartamento' },
     noEncontrado: 'Destino não encontrado', volver: '← Voltar aos destinos', waConsulta: n => `Olá! Quero consultar sobre uma viagem a ${n}`,
-    brasil: 'Brasil', verPaquetes: 'Ver pacotes', consultar: 'Consultar disponibilidade',
+    brasil: 'Brasil', consultar: 'Consultar disponibilidade',
     guiaTitulo: 'Onde se hospedar em Porto?', guiaTexto: 'Muro Alto, Cupe, o centro ou Maracaípe: contamos como é cada região para você escolher a sua.', guiaBoton: 'Ver o guia de regiões', pronto: n => `Em breve em ${n}`,
     prontoTexto: 'Estamos preparando pacotes e hospedagens para este destino. Escreva para nós e ajudamos a organizar sua viagem sob medida.',
     consulta: 'Consulte a disponibilidade', aMedida: n => `Quer montar sua viagem a ${n} sob medida?`, hablar: 'Falar pelo WhatsApp',
@@ -35,7 +35,7 @@ const TEXTOS = {
     epoca: n => `When is the best time to visit ${n}?`, verVideo: 'Watch video', playas: 'Beaches you can’t miss',
     vistazo: n => `A glimpse of ${n}`, cerrarVideo: 'Close video', sinFoto: 'No photo', tipos: { Departamento: 'Apartment', Pousada: 'Inn' },
     noEncontrado: 'Destination not found', volver: '← Back to destinations', waConsulta: n => `Hi! I'd like to ask about a trip to ${n}`,
-    brasil: 'Brazil', verPaquetes: 'See packages', consultar: 'Check availability',
+    brasil: 'Brazil', consultar: 'Check availability',
     guiaTitulo: 'Where to stay in Porto?', guiaTexto: 'Muro Alto, Cupe, the center or Maracaípe: we explain each area so you can choose yours.', guiaBoton: 'See the area guide', pronto: n => `Coming soon to ${n}`,
     prontoTexto: 'We’re putting together packages and accommodation for this destination. Write to us and we’ll help you plan a tailor-made trip.',
     consulta: 'Check availability', aMedida: n => `Want a tailor-made trip to ${n}?`, hablar: 'Chat on WhatsApp',
@@ -514,12 +514,6 @@ export default function DestinoDetalle() {
             {destino.contenido?.bajada || destino.descripcion}
           </p>
           <div className="flex gap-4 flex-wrap">
-            {hayContenido && (
-              <a href="#contenido"
-                className={BTN_SECUNDARIO_OSCURO}>
-                {tx.verPaquetes}
-              </a>
-            )}
             <a href={whatsappHref} target="_blank" rel="noopener noreferrer"
               className={BTN_PRINCIPAL}>
               {tx.consultar}
@@ -533,7 +527,7 @@ export default function DestinoDetalle() {
       <SeccionEditorial destino={destino} />
 
       {/* ── CONTENIDO ────────────────────────────────────────── */}
-      <div id="contenido" className="px-margin-mobile md:px-margin-desktop max-w-container-max mx-auto py-14 md:py-20">
+      <div className="px-margin-mobile md:px-margin-desktop max-w-container-max mx-auto py-14 md:py-20">
         {loading ? (
           <div className="flex justify-center py-16">
             <div className="w-8 h-8 border-4 border-hero-navy/20 border-t-hero-navy rounded-full animate-spin" />

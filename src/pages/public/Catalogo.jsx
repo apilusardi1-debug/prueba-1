@@ -16,8 +16,8 @@ const TEXTOS = {
     titulos: { paquetes: 'Paquetes aéreos', excursiones: 'Paseos', traslados: 'Traslados' }, catalogo: 'Catálogo',
     subPaseos: 'Todos nuestros paseos incluyen guía en español y traslado privado',
     subGeneral: 'Encontrá tu próximo viaje al Nordeste Brasilero',
-    buscar: 'Buscar por destino o nombre...', todos: 'Todos',
-    sinResultados: { excursiones: 'No encontramos paseos con esos filtros.', traslados: 'No encontramos traslados con esos filtros.', paquetes: 'No encontramos paquetes con esos filtros.' },
+    buscar: 'Buscar por destino o nombre...',
+    sinResultados: { excursiones: 'No encontramos paseos con esa búsqueda.', traslados: 'No encontramos traslados con esa búsqueda.', paquetes: 'No encontramos paquetes con esa búsqueda.' },
     resultados: n => `${n} resultado${n !== 1 ? 's' : ''} encontrado${n !== 1 ? 's' : ''}`,
     ultimos: n => `¡Últimos ${n}!`, cupos: n => `${n} cupos`, desde: 'Desde', verDetalle: 'Ver detalle',
     unidad: { paseo: '/ paseo', sesion: '/ sesión', sesión: '/ sesión', traslado: '/ traslado' },
@@ -28,8 +28,8 @@ const TEXTOS = {
     titulos: { paquetes: 'Pacotes aéreos', excursiones: 'Passeios', traslados: 'Traslados' }, catalogo: 'Catálogo',
     subPaseos: 'Todos os nossos passeios incluem guia em espanhol e traslado privativo',
     subGeneral: 'Encontre sua próxima viagem ao Nordeste brasileiro',
-    buscar: 'Buscar por destino ou nome...', todos: 'Todos',
-    sinResultados: { excursiones: 'Não encontramos passeios com esses filtros.', traslados: 'Não encontramos traslados com esses filtros.', paquetes: 'Não encontramos pacotes com esses filtros.' },
+    buscar: 'Buscar por destino ou nome...',
+    sinResultados: { excursiones: 'Não encontramos passeios com essa busca.', traslados: 'Não encontramos traslados com essa busca.', paquetes: 'Não encontramos pacotes com essa busca.' },
     resultados: n => `${n} resultado${n !== 1 ? 's' : ''} encontrado${n !== 1 ? 's' : ''}`,
     ultimos: n => `Últimas ${n} vagas!`, cupos: n => `${n} vagas`, desde: 'A partir de', verDetalle: 'Ver detalhes',
     unidad: { paseo: '/ passeio', sesion: '/ sessão', sesión: '/ sessão', traslado: '/ traslado' },
@@ -40,8 +40,8 @@ const TEXTOS = {
     titulos: { paquetes: 'Flight packages', excursiones: 'Tours', traslados: 'Transfers' }, catalogo: 'Catalog',
     subPaseos: 'All our tours include a Spanish-speaking guide and private transfer',
     subGeneral: 'Find your next trip to Northeast Brazil',
-    buscar: 'Search by destination or name...', todos: 'All',
-    sinResultados: { excursiones: 'No tours match those filters.', traslados: 'No transfers match those filters.', paquetes: 'No packages match those filters.' },
+    buscar: 'Search by destination or name...',
+    sinResultados: { excursiones: 'No tours match your search.', traslados: 'No transfers match your search.', paquetes: 'No packages match your search.' },
     resultados: n => `${n} result${n !== 1 ? 's' : ''} found`,
     ultimos: n => `Last ${n} spots!`, cupos: n => `${n} spots`, desde: 'From', verDetalle: 'See details',
     unidad: { paseo: '/ tour', sesion: '/ session', sesión: '/ session', traslado: '/ transfer' },
@@ -54,7 +54,6 @@ export default function Catalogo({ categoria }) {
   const [excursiones, setExcursiones] = useState([])
   const [loading, setLoading] = useState(true)
   const [busqueda, setBusqueda] = useState('')
-  const [destinoFiltro, setDestinoFiltro] = useState('')
 
   useEffect(() => {
     async function cargar() {
@@ -70,12 +69,9 @@ export default function Catalogo({ categoria }) {
 
   const filtrados = excursiones.filter((ex) => {
     const matchCat = !categoria || ex.categoria === categoria
-    const matchDest = !destinoFiltro || ex.destino === destinoFiltro
     const matchBusq = !busqueda || ex.nombre.toLowerCase().includes(busqueda.toLowerCase()) || ex.destino?.toLowerCase().includes(busqueda.toLowerCase())
-    return matchCat && matchDest && matchBusq
+    return matchCat && matchBusq
   })
-
-  const destinosUnicos = [...new Set(excursiones.filter(e => !categoria || e.categoria === categoria).map(e => e.destino).filter(Boolean))].sort()
 
   const tituloLabel = tx.titulos[categoria] || tx.catalogo
   // Los paseos (ex "Excursiones") siempre incluyen guía en español y traslado
@@ -97,36 +93,16 @@ export default function Catalogo({ categoria }) {
             {subtituloLabel}
           </p>
 
-          {/* Buscador + filtro de destino */}
-          <div className="flex flex-col md:flex-row gap-3 md:items-center">
-            <div className="relative w-full md:w-72">
-              <span aria-hidden="true" className="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant text-[20px] pointer-events-none">search</span>
-              <input
-                type="text"
-                value={busqueda}
-                onChange={e => setBusqueda(e.target.value)}
-                placeholder={tx.buscar} aria-label={tx.buscar}
-                className="w-full pl-11 pr-5 py-3 rounded-full border-2 border-transparent bg-white text-deep-ocean font-body-md text-body-md placeholder-on-surface-variant/60 focus:outline-none focus:ring-2 focus:ring-hero-yellow"
-              />
-            </div>
-            {destinosUnicos.length > 0 && (
-              <div className="flex gap-2 flex-wrap">
-                <button onClick={() => setDestinoFiltro('')}
-                  className={`font-label-lg text-label-sm uppercase px-4 py-2 rounded-full border-2 transition-colors ${
-                    destinoFiltro === '' ? 'bg-hero-yellow border-hero-yellow text-hero-navy' : 'border-hero-cream/40 text-hero-cream hover:border-hero-cream'
-                  }`}>
-                  {tx.todos}
-                </button>
-                {destinosUnicos.map(d => (
-                  <button key={d} onClick={() => setDestinoFiltro(d)}
-                    className={`font-label-lg text-label-sm uppercase px-4 py-2 rounded-full border-2 transition-colors ${
-                      destinoFiltro === d ? 'bg-hero-yellow border-hero-yellow text-hero-navy' : 'border-hero-cream/40 text-hero-cream hover:border-hero-cream'
-                    }`}>
-                    {d}
-                  </button>
-                ))}
-              </div>
-            )}
+          {/* Buscador */}
+          <div className="relative w-full md:w-96">
+            <span aria-hidden="true" className="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant text-[20px] pointer-events-none">search</span>
+            <input
+              type="text"
+              value={busqueda}
+              onChange={e => setBusqueda(e.target.value)}
+              placeholder={tx.buscar} aria-label={tx.buscar}
+              className="w-full pl-11 pr-5 py-3 rounded-full border-2 border-transparent bg-white text-deep-ocean font-body-md text-body-md placeholder-on-surface-variant/60 focus:outline-none focus:ring-2 focus:ring-hero-yellow"
+            />
           </div>
         </div>
       </section>

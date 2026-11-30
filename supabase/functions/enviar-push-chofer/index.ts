@@ -1,8 +1,9 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 
-// Manda la notificación push a un chofer cuando se crea su aviso de operación (lo llama un
-// trigger de la base, ver supabase/migrations/20261010120000_chofer_push.sql). Implementa el
+// Manda la notificación push a un chofer o a un guía cuando se crea su aviso de operación (el
+// nombre quedó de cuando era solo para choferes; la llaman los triggers de las migraciones
+// 20261010120000_chofer_push.sql y 20261129100000_push_guias.sql). Implementa el
 // protocolo Web Push (VAPID + cifrado aes128gcm, RFC 8291/8292) a mano con Web Crypto nativo
 // en vez de la librería npm "web-push": esa librería usa el módulo "https" de Node, que no
 // corre tal cual en Deno/Edge Functions — esto evita ese riesgo por completo, sin depender de
@@ -133,16 +134,21 @@ serve(async (req) => {
     // comentario arriba) junto con los datos para armar el texto y el link.
     const { data: aviso } = await supabase
       .from('operaciones_avisos')
-      .select('chofer_id, operaciones(fecha, excursiones(nombre))')
+      .select('destinatario, chofer_id, guia_id, operaciones(fecha, excursiones(nombre))')
       .eq('id', avisoId)
       .maybeSingle()
-    if (!aviso?.chofer_id) return new Response('ok', { status: 200 })
+    // El aviso es de un chofer o de un guía: cambian la columna, la tabla y el link
+    const tipo = aviso?.destinatario === 'guia' ? 'guia' : 'chofer'
+    const campo = tipo === 'guia' ? 'guia_id' : 'chofer_id'
+    const personaId = aviso?.[campo]
+    if (!aviso || !personaId) return new Response('ok', { status: 200 })
 
-    const { data: chofer } = await supabase.from('choferes').select('token').eq('id', aviso.chofer_id).maybeSingle()
-    if (!chofer?.token) return new Response('ok', { status: 200 })
+    const { data: persona } = await supabase
+      .from(tipo === 'guia' ? 'guias' : 'choferes').select('token').eq('id', personaId).maybeSingle()
+    if (!persona?.token) return new Response('ok', { status: 200 })
 
     const { data: subs } = await supabase
-      .from('chofer_push_subscripciones').select('id, endpoint, p256dh, auth').eq('chofer_id', aviso.chofer_id)
+      .from('chofer_push_subscripciones').select('id, endpoint, p256dh, auth').eq(campo, personaId)
     if (!subs?.length) return new Response('ok', { status: 200 })
 
     // deno-lint-ignore no-explicit-any
@@ -150,7 +156,7 @@ serve(async (req) => {
     const payload = {
       titulo: 'Novo aviso de operação',
       cuerpo: excursionNombre,
-      url: `/chofer/${chofer.token}`,
+      url: `/${tipo}/${persona.token}`,
     }
 
     await Promise.all(subs.map(async (sub) => {

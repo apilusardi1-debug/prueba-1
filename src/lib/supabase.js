@@ -378,11 +378,11 @@ export const panelOperativoApi = {
   },
   marcarLeido: (id) => supabase?.from('operaciones_avisos').update({ leido_at: new Date().toISOString() }).eq('id', id).is('leido_at', null),
   marcarConfirmado: (id, confirmado) => supabase?.from('operaciones_avisos').update({ confirmado_at: confirmado ? new Date().toISOString() : null }).eq('id', id),
-  // Notificaciones push (solo choferes, por ahora). Mismo criterio de acceso que el resto de
+  // Notificaciones push de choferes y guías (campo = 'chofer_id' o 'guia_id'). Mismo criterio de acceso que el resto de
   // esta paginita: lo protege el token del link, no una sesión.
-  getPush: (endpoint) => supabase?.from('chofer_push_subscripciones').select('id').eq('endpoint', endpoint).maybeSingle(),
-  guardarPush: (choferId, sub) => supabase?.from('chofer_push_subscripciones')
-    .upsert({ chofer_id: choferId, endpoint: sub.endpoint, p256dh: sub.keys.p256dh, auth: sub.keys.auth }, { onConflict: 'endpoint' }),
+  getPush: (endpoint) => supabase?.from('chofer_push_subscripciones').select('id, chofer_id, guia_id').eq('endpoint', endpoint).maybeSingle(),
+  guardarPush: (campo, id, sub) => supabase?.from('chofer_push_subscripciones')
+    .upsert({ chofer_id: null, guia_id: null, [campo]: id, endpoint: sub.endpoint, p256dh: sub.keys.p256dh, auth: sub.keys.auth }, { onConflict: 'endpoint' }),
   sacarPush: (endpoint) => supabase?.from('chofer_push_subscripciones').delete().eq('endpoint', endpoint),
 }
 

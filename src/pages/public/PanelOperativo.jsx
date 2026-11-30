@@ -7,7 +7,7 @@ import { useParams } from 'react-router-dom'
 import { panelOperativoApi } from '../../lib/supabase.js'
 import { useSincronizado } from '../../lib/useSincronizado.js'
 import Ic, { IcGrande } from '../../components/admin/dashboard/Ic.jsx'
-import InstalarAppChofer, { datosDelCelular } from '../../components/public/InstalarAppChofer.jsx'
+import InstalarAppOperativo, { datosDelCelular, NOMBRE_APP } from '../../components/public/InstalarAppOperativo.jsx'
 
 const TABLA = { guia: 'guias', chofer: 'choferes' }
 const CAMPO = { guia: 'guia_id', chofer: 'chofer_id' }
@@ -71,17 +71,16 @@ function Aviso({ aviso, onConfirmar, cambiando }) {
   )
 }
 
-// Instalable como ícono en el celular — solo para choferes por ahora (pedido de Cristian,
-// 2026-10-09). Cada tag se agrega/saca a mano del <head> porque esta es una SPA con un solo
+// Instalable como ícono en el celular — choferes (pedido de Cristian, 2026-10-09) y guías
+// (2026-11-29). Cada tag se agrega/saca a mano del <head> porque esta es una SPA con un solo
 // index.html: todas las rutas comparten el mismo documento, así que no se puede dejar esto
-// fijo ahí (rompería el resto del sitio). El manifest es por chofer (ver api/chofer-manifest.js)
+// fijo ahí (rompería el resto del sitio). El manifest es por persona (ver api/chofer-manifest.js)
 // para que el ícono instalado abra siempre SU link, no uno genérico.
-function useInstalablePWA(activo, token) {
+function useInstalablePWA(tipo, token) {
   const [instalador, setInstalador] = useState(null) // el aviso de Chrome para instalar, si lo ofrece
   const [recienInstalada, setRecienInstalada] = useState(false)
 
   useEffect(() => {
-    if (!activo) return
     // Se escucha antes de agregar el manifest: Chrome avisa una sola vez, apenas puede instalar
     const guardar = (e) => { e.preventDefault(); setInstalador(e) }
     const instalado = () => { setInstalador(null); setRecienInstalada(true) }
@@ -94,14 +93,14 @@ function useInstalablePWA(activo, token) {
       document.head.appendChild(el)
       agregados.push(el)
     }
-    agregar('link', { rel: 'manifest', href: `/api/chofer-manifest?token=${token}` })
+    agregar('link', { rel: 'manifest', href: `/api/chofer-manifest?token=${token}&tipo=${tipo}` })
     agregar('link', { rel: 'apple-touch-icon', href: '/icon-chofer-192.png' })
     agregar('meta', { name: 'apple-mobile-web-app-capable', content: 'yes' })
-    agregar('meta', { name: 'apple-mobile-web-app-title', content: 'DT Motorista' })
+    agregar('meta', { name: 'apple-mobile-web-app-title', content: NOMBRE_APP[tipo] })
     agregar('meta', { name: 'theme-color', content: '#000000' })
 
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('/sw-chofer.js', { scope: '/chofer/' }).catch(() => {})
+      navigator.serviceWorker.register('/sw-chofer.js', { scope: `/${tipo}/` }).catch(() => {})
     }
 
     return () => {
@@ -109,7 +108,7 @@ function useInstalablePWA(activo, token) {
       window.removeEventListener('appinstalled', instalado)
       agregados.forEach((el) => el.remove())
     }
-  }, [activo, token])
+  }, [tipo, token])
 
   async function instalar() {
     if (!instalador) return
@@ -121,8 +120,8 @@ function useInstalablePWA(activo, token) {
   return { instalador, instalar, recienInstalada }
 }
 
-// Notificaciones push (parte 2 del ícono instalable, pedido de Cristian 2026-10-09) — solo
-// choferes, igual que useInstalablePWA. Hay que pedirle permiso al usuario con un toque suyo
+// Notificaciones push (parte 2 del ícono instalable, pedido de Cristian 2026-10-09), para
+// choferes y guías. Hay que pedirle permiso al usuario con un toque suyo
 // (no se puede pedir solo al entrar), por eso es un botón y no algo automático.
 const VAPID_PUBLIC_KEY = 'BJoB-50M9BKcf0or8UrCaxPvIOoD4_H60od0lBCOGHTFXj1J4tTBSn60yQExLUBpZogGjCq45tTtHbTQgewF2_g'
 
@@ -133,7 +132,7 @@ function urlBase64ToUint8Array(base64url) {
   return Uint8Array.from([...raw].map((c) => c.charCodeAt(0)))
 }
 
-function BotonNotificaciones({ choferId }) {
+function BotonNotificaciones({ tipo, personaId }) {
   // cargando | no_soportado | denegado | inactivo | activando | activo
   const [estado, setEstado] = useState('cargando')
   const [error, setError] = useState('')
@@ -144,24 +143,31 @@ function BotonNotificaciones({ choferId }) {
       return
     }
     if (Notification.permission === 'denied') { setEstado('denegado'); return }
+    // "Activadas" solo si además quedaron guardadas para esta persona: que el celular tenga el
+    // permiso no alcanza para que le lleguen
     navigator.serviceWorker.ready
       .then((reg) => reg.pushManager.getSubscription())
-      .then((sub) => setEstado(sub ? 'activo' : 'inactivo'))
+      .then(async (sub) => {
+        if (!sub) return setEstado('inactivo')
+        const { data } = (await panelOperativoApi.getPush(sub.endpoint)) || {}
+        setEstado(data?.[CAMPO[tipo]] === personaId ? 'activo' : 'inactivo')
+      })
       .catch(() => setEstado('inactivo'))
-  }, [])
+  }, [tipo, personaId])
 
   async function activar() {
     setEstado('activando')
     setError('')
     try {
       const permiso = await Notification.requestPermission()
-      if (permiso !== 'granted') { setEstado('denegado'); return }
+      // Si cerró la pregunta sin contestar, puede volver a tocar el botón
+      if (permiso !== 'granted') { setEstado(permiso === 'denied' ? 'denegado' : 'inactivo'); return }
       const reg = await navigator.serviceWorker.ready
       const sub = await reg.pushManager.subscribe({
         userVisibleOnly: true,
         applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
       })
-      const { error: errGuardar } = await panelOperativoApi.guardarPush(choferId, sub.toJSON())
+      const { error: errGuardar } = await panelOperativoApi.guardarPush(CAMPO[tipo], personaId, sub.toJSON())
       if (errGuardar) throw errGuardar
       setEstado('activo')
     } catch (err) {
@@ -206,8 +212,8 @@ function BotonNotificaciones({ choferId }) {
       {estado === 'denegado' && (
         <p className="mt-1.5 text-[11px] leading-relaxed text-zinc-400">
           {ios
-            ? 'Para liberar: Ajustes > Notificações > DT Motorista > Permitir Notificações. Depois abra o aplicativo de novo.'
-            : 'Para liberar: toque e segure o ícone DT Motorista > Informações do app > Notificações > Permitir. Depois abra o aplicativo de novo.'}
+            ? `Para liberar: Ajustes > Notificações > ${NOMBRE_APP[tipo]} > Permitir Notificações. Depois abra o aplicativo de novo.`
+            : `Para liberar: toque e segure o ícone ${NOMBRE_APP[tipo]} > Informações do app > Notificações > Permitir. Depois abra o aplicativo de novo.`}
         </p>
       )}
       {error && <p className="mt-1 text-[11px] text-red-400">{error}</p>}
@@ -220,7 +226,7 @@ export default function PanelOperativo({ tipo }) {
   const [persona, setPersona] = useState(undefined) // undefined = cargando, null = no existe
   const [avisos, setAvisos] = useState([])
   const [cambiandoId, setCambiandoId] = useState(null)
-  const { instalador, instalar, recienInstalada } = useInstalablePWA(tipo === 'chofer', token)
+  const { instalador, instalar, recienInstalada } = useInstalablePWA(tipo, token)
 
   const cargarAvisos = useCallback(async (personaId) => {
     if (!personaId) return
@@ -257,10 +263,10 @@ export default function PanelOperativo({ tipo }) {
           {persona && <p className="text-sm text-zinc-500">{TITULO[tipo]} · <span className="font-semibold text-zinc-200">{persona.nombre}</span></p>}
         </div>
 
-        {persona && tipo === 'chofer' && (
+        {persona && (
           <>
-            <InstalarAppChofer instalador={instalador} onInstalar={instalar} recienInstalada={recienInstalada} />
-            <BotonNotificaciones choferId={persona.id} />
+            <InstalarAppOperativo tipo={tipo} instalador={instalador} onInstalar={instalar} recienInstalada={recienInstalada} />
+            <BotonNotificaciones tipo={tipo} personaId={persona.id} />
           </>
         )}
 

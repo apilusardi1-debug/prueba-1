@@ -1,4 +1,4 @@
-// Service worker del panel de chofer (/chofer/:token). Dos trabajos:
+// Service worker del link personal de chofer y guía (/chofer/:token y /guia/:token). Dos trabajos:
 //  1. Hacer que el link se pueda "instalar" como ícono en el celular (Chrome/Android exige un
 //     service worker registrado para ofrecer el instalador; sin esto no aparece la opción).
 //  2. Mostrar la notificación cuando llega un push (se arma en una etapa siguiente, del lado
@@ -29,7 +29,7 @@ self.addEventListener('push', (event) => {
   )
 })
 
-// Al tocar la notificación, abre (o enfoca) la pestaña del panel del chofer.
+// Al tocar la notificación, abre (o enfoca) la pestaña del panel de esa persona.
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
   const url = event.notification.data?.url || '/'

@@ -1,8 +1,14 @@
-// Manifest de instalación del panel de chofer, generado por chofer (no se puede usar un solo
-// manifest.json fijo porque cada uno tiene que "abrir" su propio link personal /chofer/:token
-// al tocar el ícono instalado, no una página genérica). Vive en /api porque tiene que servirse
-// del mismo origen que el sitio (prueba-1-rose.vercel.app) — un manifest de otro origen (por
-// ejemplo de una Edge Function de Supabase) no es confiable para instalar la app.
+// Manifest de instalación del link personal de cada chofer o guía, generado por persona (no se
+// puede usar un solo manifest.json fijo porque cada uno tiene que "abrir" su propio link
+// /chofer/:token o /guia/:token al tocar el ícono instalado, no una página genérica). Vive en
+// /api porque tiene que servirse del mismo origen que el sitio (prueba-1-rose.vercel.app) — un
+// manifest de otro origen (por ejemplo de una Edge Function de Supabase) no es confiable para
+// instalar la app. El nombre del archivo quedó de cuando era solo para choferes.
+const APPS = {
+  chofer: { name: 'DreamTours Motorista', short_name: 'DT Motorista', para: 'motoristas' },
+  guia: { name: 'DreamTours Guia', short_name: 'DT Guia', para: 'guias' },
+}
+
 export default function handler(req, res) {
   const token = String(req.query.token || '').trim()
   if (!token) {
@@ -10,11 +16,13 @@ export default function handler(req, res) {
     return
   }
 
-  const ruta = `/chofer/${token}`
+  const tipo = req.query.tipo === 'guia' ? 'guia' : 'chofer' // sin tipo es un chofer
+  const app = APPS[tipo]
+  const ruta = `/${tipo}/${token}`
   const manifest = {
-    name: 'DreamTours Motorista',
-    short_name: 'DT Motorista',
-    description: 'Avisos de operação e confirmação de recebido, para motoristas da DreamTours.',
+    name: app.name,
+    short_name: app.short_name,
+    description: `Avisos de operação e confirmação de recebido, para ${app.para} da DreamTours.`,
     start_url: ruta,
     scope: ruta,
     display: 'standalone',

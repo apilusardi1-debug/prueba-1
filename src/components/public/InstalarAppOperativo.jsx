@@ -1,4 +1,4 @@
-// Pasos para instalar el link del chofer como app en su celular, en portugués. En iPhone es
+// Pasos para instalar el link del chofer o del guía como app en su celular, en portugués. En iPhone es
 // obligatorio: las notificaciones solo existen si se abre desde el ícono de la pantalla de
 // inicio. En Android, si Chrome ofrece instalar, aparece además un botón que lo hace solo.
 import { useState } from 'react'
@@ -12,7 +12,10 @@ export function datosDelCelular() {
   return { ios, instalada }
 }
 
-const PASOS = {
+// Nombre que queda debajo del ícono en el celular (el mismo que arma api/chofer-manifest.js)
+export const NOMBRE_APP = { chofer: 'DT Motorista', guia: 'DT Guia' }
+
+const pasos = (app) => ({
   ios: [
     <>Abra este link no <b>Safari</b>.</>,
     <>
@@ -20,17 +23,18 @@ const PASOS = {
       ele fica dentro dos três pontinhos (<b>...</b>).
     </>,
     <>Role a lista e toque em <b>Adicionar à Tela de Início</b>. Depois toque em <b>Adicionar</b>.</>,
-    <>Feche o Safari, abra o ícone <b>DT Motorista</b> e toque em <b>Ativar notificações</b>. Escolha <b>Permitir</b>.</>,
+    <>Feche o Safari, abra o ícone <b>{app}</b> e toque em <b>Ativar notificações</b>. Escolha <b>Permitir</b>.</>,
   ],
   android: [
     <>Abra este link no <b>Chrome</b>.</>,
     <>Toque nos <b>três pontinhos</b>, no canto de cima.</>,
     <>Toque em <b>Instalar app</b> ou <b>Adicionar à tela inicial</b> e confirme.</>,
-    <>Abra o ícone <b>DT Motorista</b> e toque em <b>Ativar notificações</b>. Escolha <b>Permitir</b>.</>,
+    <>Abra o ícone <b>{app}</b> e toque em <b>Ativar notificações</b>. Escolha <b>Permitir</b>.</>,
   ],
-}
+})
 
-export default function InstalarAppChofer({ instalador, onInstalar, recienInstalada }) {
+export default function InstalarAppOperativo({ tipo, instalador, onInstalar, recienInstalada }) {
+  const app = NOMBRE_APP[tipo]
   const { ios, instalada } = datosDelCelular()
   const [sistema, setSistema] = useState(ios ? 'ios' : 'android')
   const [abierto, setAbierto] = useState(true)
@@ -51,7 +55,7 @@ export default function InstalarAppChofer({ instalador, onInstalar, recienInstal
   if (recienInstalada) {
     return (
       <div className="rounded-2xl border border-emerald-900 bg-emerald-950/30 p-4 text-sm leading-relaxed text-emerald-300">
-        Aplicativo instalado. Agora abra o ícone <b>DT Motorista</b> na tela inicial e toque em <b>Ativar notificações</b>.
+        Aplicativo instalado. Agora abra o ícone <b>{app}</b> na tela inicial e toque em <b>Ativar notificações</b>.
       </div>
     )
   }
@@ -92,7 +96,7 @@ export default function InstalarAppChofer({ instalador, onInstalar, recienInstal
           )}
 
           <ol className="space-y-2.5">
-            {PASOS[sistema].map((paso, i) => (
+            {pasos(app)[sistema].map((paso, i) => (
               <li key={`${sistema}-${i}`} className="flex gap-3 text-sm leading-relaxed text-zinc-300">
                 <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-zinc-800 text-[11px] font-semibold text-zinc-200">{i + 1}</span>
                 <span>{paso}</span>

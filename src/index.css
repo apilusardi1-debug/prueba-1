@@ -172,3 +172,18 @@
 .destinos-track:hover {
   animation-play-state: paused;
 }
+
+/* Mapa de zonas de /hoteles (Leaflet): nombre de cada zona al lado del punto */
+.leaflet-tooltip.zona-tooltip {
+  background: #ffffff;
+  border: 0;
+  border-radius: 9999px;
+  box-shadow: 0 2px 8px rgba(7, 46, 64, 0.18);
+  color: #072e40;
+  font-family: Montserrat, sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 3px 10px;
+  text-transform: uppercase;
+}
+.leaflet-tooltip.zona-tooltip::before { display: none; }

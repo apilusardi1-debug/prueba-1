@@ -25,7 +25,7 @@ const FOOTER_LINKS = [
 
 const TEXTOS = {
   es: {
-    paquetes: 'Paquetes aéreos', paquetesCorto: 'Paquetes', paseos: 'Paseos', hoteles: 'Hoteles & Posadas',
+    paquetes: 'Paquetes aéreos', paquetesCorto: 'Paquetes', paseos: 'Paseos', hoteles: 'Dónde alojarte',
     traslados: 'Traslados', destinos: 'Destinos', marea: 'Tabla de marea', nosotros: 'Nosotros',
     inicio: 'Inicio', quienesSomos: '¿Quiénes somos?', contacto: 'Contacto', contactanos: 'Contactanos',
     menu: 'Menú', cerrarMenu: 'Cerrar menú', idioma: 'Idioma',
@@ -34,7 +34,7 @@ const TEXTOS = {
     waContacto: '¡Hola! Me interesa viajar al Nordeste Brasilero', waInfo: '¡Hola! Quiero info',
   },
   pt: {
-    paquetes: 'Pacotes aéreos', paquetesCorto: 'Pacotes', paseos: 'Passeios', hoteles: 'Hotéis & Pousadas',
+    paquetes: 'Pacotes aéreos', paquetesCorto: 'Pacotes', paseos: 'Passeios', hoteles: 'Onde se hospedar',
     traslados: 'Traslados', destinos: 'Destinos', marea: 'Tábua de marés', nosotros: 'Sobre nós',
     inicio: 'Início', quienesSomos: 'Quem somos?', contacto: 'Contato', contactanos: 'Fale conosco',
     menu: 'Menu', cerrarMenu: 'Fechar menu', idioma: 'Idioma',
@@ -43,7 +43,7 @@ const TEXTOS = {
     waContacto: 'Olá! Tenho interesse em viajar para o Nordeste brasileiro', waInfo: 'Olá! Quero informações',
   },
   en: {
-    paquetes: 'Flight packages', paquetesCorto: 'Packages', paseos: 'Tours', hoteles: 'Hotels & Inns',
+    paquetes: 'Flight packages', paquetesCorto: 'Packages', paseos: 'Tours', hoteles: 'Where to stay',
     traslados: 'Transfers', destinos: 'Destinations', marea: 'Tide table', nosotros: 'About us',
     inicio: 'Home', quienesSomos: 'Who are we?', contacto: 'Contact', contactanos: 'Contact us',
     menu: 'Menu', cerrarMenu: 'Close menu', idioma: 'Language',
@@ -100,7 +100,7 @@ export default function PublicLayout() {
     <div className="min-h-screen bg-surface overflow-x-hidden">
 
       {/* Header */}
-      <header className={`fixed top-0 w-full z-50 transition-all duration-300 backdrop-blur-md ${scrolled ? 'bg-white/95 shadow-md' : 'bg-transparent'}`}>
+      <header className={`fixed top-0 w-full z-50 transition-all duration-300 ${scrolled ? 'bg-white/95 shadow-md backdrop-blur-md' : 'bg-transparent'}`}>
         <div className="flex justify-between items-center px-margin-mobile md:px-margin-desktop py-5">
           <div style={{ display: "flex", alignItems: "center", gap: "4px" }}>
             {standalone ? (

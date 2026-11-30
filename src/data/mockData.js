@@ -153,18 +153,26 @@ export const destinos = [
           'No hace falta saber nadar: la jangada te lleva y te trae.',
           'Cientos de peces de arrecife nadando junto a vos.',
         ],
-        imagen: '/porto-piscinas.jpeg',
+        imagen: '/porto-piscinas-peces.jpeg',
       },
       banner: {
         texto: 'Porto de Galinhas fue elegida varias veces "Mejor Playa de Brasil" por los lectores de la revista Viagem & Turismo — y las jangadas de colores frente a la orilla son parte de por qué.',
         imagen: '/porto-praia-principal.jpeg',
       },
-      // Videos de la agencia — vacío por ahora (ver DestinoDetalle.jsx).
-      videos: [],
+      // Videos de la agencia (se muestran debajo de la foto de las piscinas).
+      videos: [
+        { titulo: 'Las piscinas naturales', video: '/porto-piscinas-video.mp4' },
+        { titulo: 'Porto de Galinhas desde el aire', video: '/porto-paramotor-video.mp4' },
+        { titulo: 'Desayuno con vista en Porto', video: '/porto-desayuno-video.mp4' },
+      ],
       // Fotos sueltas del destino, además de las de cada sección — pensada
       // para ir sumando más con el tiempo (no hay límite de cantidad).
       galeria: [
         { imagen: '/porto-galeria-1.jpeg', alt: 'Botes sobre el arrecife en Porto de Galinhas' },
+        { imagen: '/porto-arrecife.jpeg', alt: 'Piscina natural entre el arrecife en Porto de Galinhas' },
+        { imagen: '/porto-jangadeiro.jpeg', alt: 'Jangadeiro con su bote en el agua transparente' },
+        { imagen: '/porto-agua-calma.jpeg', alt: 'Agua calma y transparente en Porto de Galinhas' },
+        { imagen: '/porto-piscinas.jpeg', alt: 'Piscinas naturales de Porto de Galinhas' },
       ],
       cierre: [
         { icono: 'directions_car', titulo: 'Cómo moverse', texto: 'Además de las jangadas a las piscinas, los paseos en buggy son un clásico para conocer la costa: en una misma salida se puede recorrer Maracaípe, Cupe, Muro Alto y las piscinas naturales.' },
@@ -189,6 +197,82 @@ export const destinos = [
     descripcion: 'El "Caribe Brasilero". Arrecifes de coral y piscinas naturales de aguas turquesas.',
     imagen: '/Maragogi.jpeg',
     icono: '🪸',
+    // Texto de Flor ("Maragogi desde nuestros ojos", nov-2026), armado con las
+    // mismas secciones que Noronha.
+    contenido: {
+      bajada: 'Todo lo que tenés que saber de Maragogi, contado por quienes lo recorremos cada semana: sus playas, sus piscinas naturales y cómo combinarlo con Porto de Galinhas.',
+      intro: 'Maragogi está en el estado de Alagoas, al sur de Pernambuco. Es un destino estratégico para combinar: en un mismo viaje conocés dos paraísos, los dos que forman el famoso "Caribe brasilero". Y al igual que en Porto, en Maragogi vas a encontrar varias playas a lo largo del litoral, cada una con su encanto.',
+      pullQuote: 'Un Caribe sin olas: el mar es calmo, como el Caribe mismo.',
+      datos: [
+        { icono: 'directions_car', titulo: 'Desde Porto de Galinhas', texto: 'Entre 1 h 45 min y 2 horas en auto, según el tránsito.' },
+        { icono: 'flight_land', titulo: 'Cómo llegar', texto: 'Volando al aeropuerto de Recife o al de Maceió. Si llegás por Recife, Porto de Galinhas te queda literalmente de paso en el camino a Maragogi.' },
+        { icono: 'waves', titulo: 'El mar', texto: 'Verde turquesa y sin olas. Igual que en Porto, el agua se mantiene cálida todo el año.' },
+        { icono: 'wb_sunny', titulo: 'El clima', texto: 'Tropical, con más frecuencia de lluvias en invierno, pero siempre con días a disposición para disfrutar de la playa.' },
+      ],
+      fotoSecundaria: {
+        titulo: 'Las playas del norte',
+        texto: 'Son cuatro: Peroba, Ponta do Mangue, Antunes y Barra Grande. A lo largo de estas playas están los principales hospedajes de Maragogi, y son ideales para recorrer a pie, caminando por la orilla y visitando las piscinas naturales que tiene cada una. Barra Grande es la que tiene más barracas y restaurantes: ahí está el famoso Camino de Moisés, y de ahí salen los catamaranes y las lanchas hacia las piscinas naturales.',
+        video: '/maragogi-drone-video.mp4',
+      },
+      actividad: {
+        titulo: 'Las piscinas naturales en catamarán',
+        texto: 'En nuestro paseo a Maragogi tenemos punto de apoyo en uno de los paradores frente al mar en Barra Grande. Nuestro catamarán nos busca en la puerta del restaurante: un embarque privado que nos lleva a recorrer lo más lindo que el mar de Maragogi tiene para mostrarnos.',
+        checklist: [
+          'Una piscina natural a kilómetros mar adentro, con el agua hasta la cintura.',
+          'Ideal para viajar en familia y con niños.',
+          'Un contacto cercano y respetuoso con los pececitos.',
+        ],
+        niveles: 'Es algo distinto a nuestro día a día, que te recuerda lo lindo que es ese otro mundo marino.',
+        video: '/maragogi-piscinas-video.mp4',
+      },
+      secciones: [
+        {
+          titulo: 'El Camino de Moisés',
+          imagen: '/maragogi-camino-moises.jpeg',
+          bloques: [
+            { p: 'Otro imperdible es el Camino de Moisés, un fenómeno natural famoso por "dividir las aguas" con una línea extensa de arena. Este banco de arena puede alcanzar entre 2 y 3 km de extensión cuando la marea está muy baja.' },
+            { dato: { titulo: 'Las mejores condiciones', texto: 'mareas de 0,0 a 0,2 metros, cuando el camino queda más descubierto.' } },
+            { p: 'Por eso repetimos la importancia de revisar la tabla de mareas y entender el horario de cada día antes de ir. Como anfitriones, siempre te orientamos sobre el mejor momento.' },
+          ],
+        },
+        {
+          titulo: 'Paseo de buggy Ponta a Ponta',
+          subtitulo: 'Donde empieza la magia',
+          video: '/maragogi-playa-video.mp4',
+          bloques: [
+            { p: 'Además de las playas del norte, estando en Alagoas podés conocer muchas más. Para eso está el famoso paseo de buggy, con opciones de 4, 6 u 8 horas, que recorre todas las playas del norte y también las del sur, pasando por Japaratinga.' },
+            { p: 'Ahí empieza la verdadera magia de Maragogi. Vas a pasar por playas desiertas, sin hospedajes ni restaurantes, y por otras que sí los tienen. Vas a descubrir playas poco exploradas, transparentes y sin gente, para estar cara a cara con la naturaleza.' },
+            { subtitulo: 'Recorrido Ponta a Ponta (norte + sur)' },
+            { pasos: [
+              { texto: 'Burgalhau' },
+              { texto: 'Barra Grande' },
+              { texto: 'Antunes' },
+              { texto: 'Xaréu' },
+              { texto: 'São Bento' },
+              { texto: 'Praia do Salgado' },
+              { texto: 'Orla y centro de Japaratinga' },
+              { texto: 'Praia de Bitigui' },
+              { texto: 'Praia da Barreira do Boqueirão' },
+            ] },
+            { dato: { titulo: 'Nuestra recomendación', texto: 'si te hospedás en Maragogi, reservá al menos un día para este paseo.' } },
+          ],
+        },
+      ],
+      banner: {
+        texto: 'El recorrido también pasa por miradores donde se ve el mar desde lo alto: parece un cuadro, con las piscinas y los corales reflejados en el agua.',
+        imagen: '/maragogi-mirador.jpeg',
+      },
+      galeria: [
+        { imagen: '/maragogi-corazon.jpeg', alt: 'Mirador con un corazón de piedra frente al mar de Maragogi' },
+        { imagen: '/maragogi-mirador.jpeg', alt: 'El mar turquesa de Maragogi visto desde un mirador' },
+        { imagen: '/maragogi-camino-moises.jpeg', alt: 'El Camino de Moisés con la marea baja, Maragogi' },
+      ],
+      cierre: [
+        { icono: 'cottage', titulo: 'Dónde hospedarse', texto: 'En Maragogi hay variedad: hoteles y resorts frente al mar, posadas con desayuno, y casas, chalés o bungalós. Nuestra recomendación es optar por una posada o un hotel frente al mar: son estructuras cómodas que te permiten disfrutar del lugar y de las playas sin preocuparte por ir al súper a comprar comida. En Porto, en cambio, hay más opciones de departamentos y casas, que te dan la autonomía de cocinar y comprar de todo, además de resorts y complejos.', whatsappMensaje: 'Hola! Quiero cotizar hospedaje en Maragogi', boton: 'Cotizá tu hospedaje' },
+        { icono: 'route', titulo: 'Nuestro consejo: combiná Maragogi con Porto', texto: 'Maragogi tiene playas increíbles y un centro muy pintoresco, pero no tan estructurado como el de Porto. Los dos destinos son familiares y se disfrutan más de día, pero Porto ofrece más restaurantes, más variedad de estructura y una ubicación más accesible; en Maragogi, las playas quedan un poco más alejadas del centro. Si viajás 7 días, te recomendamos 3 en Maragogi y 4 en Porto, o al revés: es una combinación súper viable y la recomendamos siempre.', whatsappMensaje: 'Hola! Quiero armar un viaje a Maragogi y Porto de Galinhas', boton: 'Armá tu viaje' },
+      ],
+      cierreTexto: '¿Querés conocer los dos paraísos del Caribe brasilero en un mismo viaje? Escribinos y lo armamos juntos.',
+    },
   },
   {
     id: 'maceio',
@@ -205,6 +289,119 @@ export const destinos = [
     descripcion: 'Pueblo bohemio con acantilados, delfines y el mejor surf del nordeste.',
     imagen: '/Pipa.jpeg',
     icono: '🏄',
+    // Texto de Flor ("Pipa desde nuestros ojos", nov-2026), armado con las
+    // mismas secciones que Noronha.
+    contenido: {
+      bajada: 'Un destino exótico, puro y aventurero: así vivimos Pipa como anfitriones, y así te lo contamos para que lo disfrutes como se merece.',
+      intro: 'Pipa es un destino increíble. Acá hay playas donde podés nadar con delfines a pocos metros, morros y falesias con vistas impresionantes desde lo alto, y algunos de los atardeceres más naranjas y coloridos que vas a ver.',
+      pullQuote: 'Dicen que en Rio Grande do Norte hay un sol para cada habitante. Y algo de eso hay.',
+      datos: [
+        { icono: 'location_on', titulo: 'Dónde queda', texto: 'En el estado de Rio Grande do Norte, en el nordeste de Brasil.' },
+        { icono: 'flight_land', titulo: 'Desde Natal', texto: 'Unas 2 horas en auto desde el aeropuerto de Natal.' },
+        { icono: 'directions_car', titulo: 'Desde Recife', texto: 'Un poco más: casi 3 horas y media desde el aeropuerto de Recife.' },
+        { icono: 'wb_sunny', titulo: 'El clima', texto: 'Igual que en Porto y Maragogi, tropical: hace calor todo el año y las lluvias son más frecuentes durante el invierno. Eso sí, es un poco más caluroso que Porto.' },
+      ],
+      fotoSecundaria: {
+        titulo: 'Pipa de día y de noche',
+        texto: 'A diferencia de Porto y Maragogi, Pipa se vive de día y también de noche. Hay fiestas, bares abiertos hasta tarde y boliches con música latina y electrónica, en un ambiente con mucho turismo internacional. Como anfitriones, queremos pasarte todo lo que sabemos para que lo vivas tal cual lo merece: Pipa es exótico, puro y muy aventurero.',
+        video: '/pipa-atardecer-video.mp4',
+      },
+      actividad: {
+        titulo: 'Llegar a la playa: parte de la aventura',
+        texto: 'En Porto y Maragogi todo es llano: caminás en línea recta y llegás a la playa. En Pipa es distinto. Para llegar a las playas hay que caminar y bajar por laderas, acantilados y morros. Y esa es la mejor parte: el mismo camino te regala vistas increíbles del mar desde lo alto mientras vas bajando. Lo que a algunos les cuesta es la vuelta, porque hay que hacer el mismo recorrido, pero subiendo.',
+        niveles: '¿Para quién es Pipa? Para quienes buscan un destino diferente, la aventura no es un obstáculo. Eso sí, en general no es el destino ideal para viajar con niños pequeños si no están acostumbrados a ese ritmo.',
+        imagen: '/pipa-mirador.jpeg',
+      },
+      secciones: [
+        {
+          titulo: 'El centro de Pipa',
+          imagen: '/pipa-centro.jpeg',
+          bloques: [
+            { p: 'El centro es uno de los grandes atractivos de Pipa: un pueblito costero con ambiente bohemio, calles coloridas, tiendas, artesanías, cafeterías y una gran variedad de restaurantes.' },
+            { p: 'El movimiento se concentra en la Avenida Baía dos Golfinhos, la calle principal: de día es ideal para pasear y recorrer comercios, y de noche se llena de bares, música y mucha vida. Muy cerca están la Rua da Grécia, con sus fachadas blancas y detalles azules inspirados en Grecia, y la Rua do Céu, con sus adoquines de colores, perfecta para sacar fotos.' },
+            { p: 'Alojarte cerca del centro te permite disfrutar de las playas durante el día y salir a pasear o cenar a la noche caminando, sin depender del auto.' },
+          ],
+        },
+      ],
+      banner: {
+        texto: 'Pipa es pequeño y, al mismo tiempo, inmenso. Lo importante es saber cómo llegar a cada una de sus playas principales.',
+        imagen: '/pipa-falesias.jpeg',
+      },
+      playasTitulo: 'Las playas de Pipa y cómo llegar a cada una',
+      playasDestacadas: [
+        {
+          nombre: 'Baía dos Golfinhos',
+          subtitulo: 'Delfines en libertad',
+          imagen: '/pipa-delfines.jpeg',
+          bloques: [
+            { p: 'Es una de las playas más especiales de Pipa: una bahía rodeada de enormes falesias, vegetación tropical y un mar que suele estar tranquilo en sus sectores más protegidos.' },
+            { p: 'Lo más increíble es que podés ver delfines nadando libremente muy cerca de la costa, incluso desde la arena. No es un espectáculo organizado: ellos visitan la bahía de forma natural. Por eso es importante no perseguirlos, tocarlos ni alimentarlos.' },
+            { p: 'El ambiente es natural y sencillo, con algunas barracas, pero sin la estructura de grandes paradores.' },
+            { subtitulo: '¿Cómo llegar?' },
+            { p: 'No tiene acceso desde la calle ni escaleras propias: se llega caminando por la arena con la marea baja. Hay dos caminos:' },
+            { pasos: [
+              { titulo: 'Desde Praia do Centro (el más sencillo)', texto: 'bajás a la playa principal y caminás hacia la izquierda, mirando al mar. En unos 10 a 15 minutos llegás, si la marea lo permite.' },
+              { titulo: 'Desde Praia do Madeiro (para combinar las dos playas)', texto: 'bajás las escaleras de Madeiro y caminás por la costa hasta la bahía. Es hermoso para conocer ambas en una misma salida, pero también depende de la marea baja.' },
+            ] },
+            { dato: { titulo: 'La marea es fundamental', texto: 'acá no alcanza con llegar a cualquier hora: cuando sube la marea, el agua puede cubrir el paso entre las playas y dejarte sin salida segura por la arena. Nuestra recomendación es llegar antes de la bajamar y empezar a volver con tiempo, sin esperar a que el agua cierre el camino.' } },
+          ],
+        },
+        {
+          nombre: 'Praia do Madeiro',
+          subtitulo: 'Selva, arena blanca y delfines',
+          bloques: [
+            { p: 'A Madeiro no se llega en vehículo hasta la arena, porque la playa está debajo de las falesias. Tenés tres formas de llegar:' },
+            { pasos: [
+              { titulo: 'En auto o taxi', texto: 'desde el centro de Pipa hasta la entrada de la playa. Hay estacionamientos cerca del acceso y, desde ahí, se baja por una escalinata bastante larga.' },
+              { titulo: 'En van local', texto: 'une el centro de Pipa con Tibau do Sul y te deja cerca de la entrada a Madeiro.' },
+              { titulo: 'Caminando por la playa', texto: 'desde Baía dos Golfinhos o Cacimbinhas, solo cuando la marea está lo suficientemente baja.' },
+            ] },
+            { dato: { titulo: 'Nuestra recomendación', texto: 'ir en auto o taxi y bajar por las escaleras. La escalinata principal tiene unos 160 escalones, con algunos puntos para frenar a mirar la playa. La bajada suele ser sencilla, pero la subida puede cansar, sobre todo a personas mayores o con movilidad reducida.' } },
+            { p: 'Lo más lindo es cómo las escaleras atraviesan la vegetación de los acantilados: a medida que bajás, el mar empieza a aparecer entre los árboles.' },
+            { p: 'Una vez abajo, hay paradores, restaurantes y alquiler de tablas de surf y kayaks. Es normal cruzarse con delfines y tortugas. Y desde adentro del mar, Madeiro regala su mejor vista: el agua, la arena blanca y una falesia cubierta de selva. Te recuerda que estás en un país verdaderamente tropical.' },
+          ],
+        },
+        {
+          nombre: 'Praia do Amor',
+          subtitulo: 'La playa con forma de corazón',
+          bloques: [
+            { p: 'Es una de las playas más fotogénicas de Pipa. Vista desde lo alto de los acantilados, su costa dibuja algo parecido a un corazón, y de ahí viene su nombre.' },
+            { subtitulo: '¿Cómo llegar?' },
+            { p: 'Está muy cerca del centro y tiene dos accesos:' },
+            { pasos: [
+              { titulo: 'Por las escaleras de los acantilados', texto: 'caminás desde el centro por la Avenida Baía dos Golfinhos hasta la Rua Praia do Amor, donde una escalinata baja directo a la arena. La bajada es preciosa, con vista al mar y a las falesias; la subida pide algo de esfuerzo.' },
+              { titulo: 'Caminando desde Praia do Centro', texto: 'con marea baja, caminás por la arena hacia la derecha, mirando al mar. Son unos 5 a 10 minutos desde el extremo sur de Praia do Centro. Con marea alta, el paso puede quedar bloqueado.' },
+            ] },
+            { subtitulo: '¿Cómo es la playa?' },
+            { lista: [
+              'Mar con olas: es uno de los principales lugares para surfear en Pipa, sin el mar tan calmo de otras playas de la región.',
+              'Piscinas naturales: con la marea baja, entre las rocas cerca del Chapadão, se forman pequeñas piscinas para disfrutar con precaución.',
+              'Paradores: hay restaurantes, sombrillas, reposeras y servicios de playa.',
+            ] },
+          ],
+        },
+        {
+          nombre: 'Chapadão',
+          subtitulo: 'El mirador de Pipa',
+          bloques: [
+            { p: 'El Chapadão es un enorme mirador natural sobre los acantilados, desde donde se ve toda la costa de Praia do Amor. Es uno de los mejores lugares de Pipa para sacar fotos y contemplar el paisaje.' },
+            { dato: { titulo: 'Nuestro dato', texto: 'si te toca luna llena durante tu viaje, andá a verla salir del mar desde ahí.' } },
+          ],
+        },
+      ],
+      galeria: [
+        { imagen: '/pipa-atardecer.jpeg', alt: 'Atardecer entre palmeras en Pipa' },
+        { imagen: '/pipa-falesias.jpeg', alt: 'Playa al pie de las falesias de Pipa' },
+        { imagen: '/pipa-delfines.jpeg', alt: 'Delfines frente a las falesias de Pipa' },
+        { imagen: '/pipa-mirador.jpeg', alt: 'Vista desde lo alto de las falesias de Pipa' },
+        { imagen: '/pipa-centro.jpeg', alt: 'Calle del centro de Pipa de noche' },
+      ],
+      cierre: [
+        { icono: 'cottage', titulo: 'Dónde hospedarse', texto: 'En Pipa vas a encontrar pocos hospedajes con salida directa al mar, porque su geografía casi no permite construir frente a la playa. Algunos hay, pero lo que más se ve son posadas construidas en lo alto del morro, con vistas al mar. Lo más común son las posadas céntricas, cerca de las bajadas a la playa. Y eso es un punto a favor: el centro de Pipa está muy cerca del mar y todo queda a pocos pasos.', whatsappMensaje: 'Hola! Quiero cotizar hospedaje en Pipa', boton: 'Cotizá tu hospedaje' },
+        { icono: 'route', titulo: '¿Se puede combinar con Porto de Galinhas?', texto: 'Sí, y es una combinación hermosa: la calma y las piscinas naturales de Porto, con la aventura, las falesias y la noche de Pipa. Como la distancia entre los dos destinos es más larga, te recomendamos sumar más días al viaje para disfrutar cada lugar sin apuro. Y no te preocupes por cómo moverte: nosotros nos encargamos del traslado entre Porto y Pipa.', whatsappMensaje: 'Hola! Quiero armar un viaje a Pipa y Porto de Galinhas', boton: 'Armá tu viaje' },
+      ],
+      cierreTexto: '¿Querés vivir Pipa como se merece? Escribinos y armamos juntos tu viaje.',
+    },
   },
   {
     id: 'noronha',

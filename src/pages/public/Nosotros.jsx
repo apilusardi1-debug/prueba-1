@@ -21,14 +21,19 @@ export default function Nosotros() {
     <div className="bg-surface min-h-screen">
       {/* ── HERO ─────────────────────────────────────────────── */}
       <section className="bg-hero-navy pt-32 pb-16 md:pb-20">
-        <div className="px-margin-mobile md:px-margin-desktop max-w-container-max mx-auto">
-          <h1 className="font-display-hero uppercase text-hero-yellow leading-none"
-            style={{ fontSize: 'clamp(2.25rem, 5vw, 3.5rem)', letterSpacing: '0.01em' }}>
-            {t('about_heading')}
-          </h1>
-          <p className="font-body-md text-body-lg text-hero-cream/90 max-w-2xl mt-4">
-            {t('about_text')}
-          </p>
+        <div className="px-margin-mobile md:px-margin-desktop max-w-container-max mx-auto md:grid md:grid-cols-[1.25fr_1fr] md:gap-12 lg:gap-16 md:items-center">
+          <div>
+            <h1 className="font-display-hero uppercase text-hero-yellow leading-none"
+              style={{ fontSize: 'clamp(2.25rem, 5vw, 3.5rem)', letterSpacing: '0.01em' }}>
+              {t('about_heading')}
+            </h1>
+            <p className="font-body-md text-body-lg text-hero-cream/90 max-w-2xl mt-4">
+              {t('about_text')}
+            </p>
+          </div>
+          <div aria-hidden="true" className="hidden md:block rounded-3xl overflow-hidden h-80 lg:h-[360px]">
+            <img src="/equipo.png" alt="" className="w-full h-full object-cover" style={{ objectPosition: '50% 30%' }} />
+          </div>
         </div>
       </section>
 

@@ -2,13 +2,12 @@ import { useState, useEffect } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { formatPrecio } from '../../data/mockData.js'
 import { destinosEn } from '../../data/destinosTraducciones.js'
-import { excursionesApi, normalizarExcursion, hospedajesApi } from '../../lib/supabase.js'
+import { excursionesApi, normalizarExcursion } from '../../lib/supabase.js'
 import { useLang, useTextos } from '../../context/LanguageContext.jsx'
 import { useSiteConfig } from '../../context/SiteConfigContext.jsx'
 import { BTN_PRINCIPAL, BTN_SECUNDARIO, BTN_SECUNDARIO_OSCURO } from '../../components/public/botones.js'
 import { useSeo } from '../../lib/seo.js'
 
-const HOSPEDAJES_PREVIEW = 6
 
 const TEXTOS = {
   es: {
@@ -17,7 +16,7 @@ const TEXTOS = {
     vistazo: n => `Un vistazo a ${n}`, cerrarVideo: 'Cerrar video', sinFoto: 'Sin foto', tipos: { Pousada: 'Posada' },
     noEncontrado: 'Destino no encontrado', volver: '← Volver a destinos', waConsulta: n => `Hola! Quiero consultar por un viaje a ${n}`,
     brasil: 'Brasil', verPaquetes: 'Ver paquetes', consultar: 'Consultar disponibilidad',
-    hospedajesEn: n => `Hospedajes en ${n}`, verLos: n => `Ver los ${n} hospedajes`, pronto: n => `Muy pronto en ${n}`,
+    guiaTitulo: '¿Dónde alojarte en Porto?', guiaTexto: 'Muro Alto, Cupe, el centro, Maracaípe o Serrambi: te contamos cómo es cada zona para que elijas la tuya.', guiaBoton: 'Ver la guía de zonas', pronto: n => `Muy pronto en ${n}`,
     prontoTexto: 'Estamos armando paquetes y hospedajes para este destino. Escribinos y te ayudamos a organizar tu viaje a medida.',
     consulta: 'Consultá disponibilidad', aMedida: n => `¿Querés armar tu viaje a ${n} a medida?`, hablar: 'Hablar por WhatsApp',
   },
@@ -27,7 +26,7 @@ const TEXTOS = {
     vistazo: n => `Um olhar sobre ${n}`, cerrarVideo: 'Fechar vídeo', sinFoto: 'Sem foto', tipos: { Departamento: 'Apartamento' },
     noEncontrado: 'Destino não encontrado', volver: '← Voltar aos destinos', waConsulta: n => `Olá! Quero consultar sobre uma viagem a ${n}`,
     brasil: 'Brasil', verPaquetes: 'Ver pacotes', consultar: 'Consultar disponibilidade',
-    hospedajesEn: n => `Hospedagens em ${n}`, verLos: n => `Ver as ${n} hospedagens`, pronto: n => `Em breve em ${n}`,
+    guiaTitulo: 'Onde se hospedar em Porto?', guiaTexto: 'Muro Alto, Cupe, o centro, Maracaípe ou Serrambi: contamos como é cada região para você escolher a sua.', guiaBoton: 'Ver o guia de regiões', pronto: n => `Em breve em ${n}`,
     prontoTexto: 'Estamos preparando pacotes e hospedagens para este destino. Escreva para nós e ajudamos a organizar sua viagem sob medida.',
     consulta: 'Consulte a disponibilidade', aMedida: n => `Quer montar sua viagem a ${n} sob medida?`, hablar: 'Falar pelo WhatsApp',
   },
@@ -37,19 +36,10 @@ const TEXTOS = {
     vistazo: n => `A glimpse of ${n}`, cerrarVideo: 'Close video', sinFoto: 'No photo', tipos: { Departamento: 'Apartment', Pousada: 'Inn' },
     noEncontrado: 'Destination not found', volver: '← Back to destinations', waConsulta: n => `Hi! I'd like to ask about a trip to ${n}`,
     brasil: 'Brazil', verPaquetes: 'See packages', consultar: 'Check availability',
-    hospedajesEn: n => `Places to stay in ${n}`, verLos: n => `See all ${n} places`, pronto: n => `Coming soon to ${n}`,
+    guiaTitulo: 'Where to stay in Porto?', guiaTexto: 'Muro Alto, Cupe, the center, Maracaípe or Serrambi: we explain each area so you can choose yours.', guiaBoton: 'See the area guide', pronto: n => `Coming soon to ${n}`,
     prontoTexto: 'We’re putting together packages and accommodation for this destination. Write to us and we’ll help you plan a tailor-made trip.',
     consulta: 'Check availability', aMedida: n => `Want a tailor-made trip to ${n}?`, hablar: 'Chat on WhatsApp',
   },
-}
-
-function Estrellas({ n }) {
-  if (!n) return null
-  return (
-    <span className="text-hero-yellow text-sm tracking-tight">
-      {'★'.repeat(n)}{'☆'.repeat(5 - n)}
-    </span>
-  )
 }
 
 function CardPaquete({ ex }) {
@@ -72,6 +62,82 @@ function CardPaquete({ ex }) {
         </div>
       </div>
     </Link>
+  )
+}
+
+// Texto armado en bloques, para los destinos con contenido más largo (Pipa,
+// Maragogi): cada bloque es { p }, { subtitulo }, { lista: [...] },
+// { pasos: [{ titulo, texto }] } o { dato: { titulo, texto } }.
+function Bloques({ bloques }) {
+  return bloques.map((b, i) => {
+    if (b.subtitulo) return <h4 key={i} className="font-display-hero uppercase text-hero-navy text-base mt-6 mb-3">{b.subtitulo}</h4>
+    if (b.lista) return (
+      <ul key={i} className="space-y-2 mb-5">
+        {b.lista.map((item, j) => (
+          <li key={j} className="flex items-start gap-2 font-body-md text-body-md text-on-surface-variant leading-relaxed">
+            <span aria-hidden="true" className="material-symbols-outlined text-hero-navy text-[18px] mt-0.5 flex-shrink-0">check_circle</span>
+            {item}
+          </li>
+        ))}
+      </ul>
+    )
+    if (b.pasos) return (
+      <ol key={i} className="space-y-3 mb-5">
+        {b.pasos.map((paso, j) => (
+          <li key={j} className="flex items-start gap-3">
+            <span className="w-7 h-7 rounded-full bg-hero-navy text-hero-yellow font-label-lg text-label-sm flex items-center justify-center flex-shrink-0">{j + 1}</span>
+            <p className="font-body-md text-body-md text-on-surface-variant leading-relaxed">
+              {paso.titulo && <strong className="text-hero-navy">{paso.titulo}: </strong>}
+              {paso.texto}
+            </p>
+          </li>
+        ))}
+      </ol>
+    )
+    if (b.dato) return (
+      <div key={i} className="flex items-start gap-3 bg-hero-navy rounded-2xl p-5 md:p-6 mb-5">
+        <span aria-hidden="true" className="material-symbols-outlined text-hero-yellow text-2xl flex-shrink-0">tips_and_updates</span>
+        <p className="font-body-md text-body-md text-hero-cream leading-relaxed">
+          {b.dato.titulo && <strong className="text-hero-yellow">{b.dato.titulo}: </strong>}
+          {b.dato.texto}
+        </p>
+      </div>
+    )
+    return <p key={i} className="font-body-md text-body-md text-on-surface-variant leading-relaxed mb-4">{b.p}</p>
+  })
+}
+
+// Sección de texto con foto opcional al costado (alterna lados). Sin foto, el
+// texto ocupa una columna angosta para que se lea cómodo.
+function SeccionTexto({ s, i, waHref }) {
+  const texto = (
+    <div>
+      <h2 className="font-display-hero uppercase text-hero-navy mb-2" style={{ fontSize: 'clamp(1.75rem, 3.5vw, 2.5rem)', letterSpacing: '0.01em' }}>{s.titulo}</h2>
+      {s.subtitulo && <p className="font-label-lg text-label-sm uppercase text-hero-navy/75 mb-4">{s.subtitulo}</p>}
+      <div className={s.subtitulo ? '' : 'mt-4'}><Bloques bloques={s.bloques || []} /></div>
+      {s.boton && s.whatsappMensaje && (
+        <a href={waHref(s.whatsappMensaje)} target="_blank" rel="noopener noreferrer" className={`${BTN_PRINCIPAL} mt-2`}>
+          {s.boton}
+          <span aria-hidden="true" className="material-symbols-outlined text-[18px]">arrow_forward</span>
+        </a>
+      )}
+    </div>
+  )
+  return (
+    <section className="px-margin-mobile md:px-margin-desktop max-w-container-max mx-auto py-10 md:py-14">
+      {s.imagen || s.video ? (
+        <div className="grid md:grid-cols-2 gap-8 md:gap-12 items-start">
+          <div className={`rounded-3xl overflow-hidden ${s.video ? 'h-80 md:h-[520px]' : 'h-72 md:h-96'} ${i % 2 === 1 ? 'md:order-2' : ''}`}>
+            {s.video
+              ? <video src={s.video} autoPlay loop muted playsInline className="w-full h-full object-cover" />
+              : <img src={s.imagen} alt={s.titulo} className="w-full h-full object-cover" />}
+          </div>
+          <div className={i % 2 === 1 ? 'md:order-1' : ''}>{texto}</div>
+        </div>
+      ) : (
+        <div className="max-w-3xl">{texto}</div>
+      )}
+    </section>
   )
 }
 
@@ -99,7 +165,7 @@ function SeccionEditorial({ destino }) {
           </p>
         )}
         {c.datos?.length > 0 && (
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
+          <div className={`grid sm:grid-cols-2 ${c.datos.length === 4 ? 'lg:grid-cols-4' : 'lg:grid-cols-3'} gap-4 mb-6`}>
             {c.datos.map((d) => (
               <div key={d.titulo} className="bg-hero-cream rounded-2xl p-6">
                 <span aria-hidden="true" className="material-symbols-outlined text-hero-navy text-3xl mb-3 block">{d.icono}</span>
@@ -172,8 +238,10 @@ function SeccionEditorial({ destino }) {
               <h2 className={`${tituloSeccion} mb-4`} style={tituloEstilo}>{c.fotoSecundaria.titulo}</h2>
               <p className="font-body-md text-body-md text-on-surface-variant leading-relaxed">{c.fotoSecundaria.texto}</p>
             </div>
-            <div className="rounded-3xl overflow-hidden h-72 md:h-96">
-              <img src={c.fotoSecundaria.imagen} alt={c.fotoSecundaria.titulo} className="w-full h-full object-cover" />
+            <div className={`rounded-3xl overflow-hidden ${c.fotoSecundaria.video ? 'h-80 md:h-[520px]' : 'h-72 md:h-96'}`}>
+              {c.fotoSecundaria.video
+                ? <video src={c.fotoSecundaria.video} autoPlay loop muted playsInline className="w-full h-full object-cover" />
+                : <img src={c.fotoSecundaria.imagen} alt={c.fotoSecundaria.titulo} className="w-full h-full object-cover" />}
             </div>
           </div>
         </section>
@@ -203,8 +271,10 @@ function SeccionEditorial({ destino }) {
           <div className="grid md:grid-cols-2 gap-8 md:gap-12 items-start">
             {/* Columna de media: foto + videos agrupados como una misma galería */}
             <div className="order-2 md:order-1">
-              <div className="rounded-3xl overflow-hidden h-64 md:h-80 mb-3">
-                <img src={c.actividad.imagen} alt={c.actividad.titulo} className="w-full h-full object-cover" />
+              <div className={`rounded-3xl overflow-hidden mb-3 ${c.actividad.video ? 'h-80 md:h-[520px]' : 'h-64 md:h-80'}`}>
+                {c.actividad.video
+                  ? <video src={c.actividad.video} autoPlay loop muted playsInline className="w-full h-full object-cover" />
+                  : <img src={c.actividad.imagen} alt={c.actividad.titulo} className="w-full h-full object-cover" />}
               </div>
               {c.videos?.length > 0 && (
                 <div className="grid grid-cols-3 gap-3">
@@ -245,6 +315,9 @@ function SeccionEditorial({ destino }) {
         </section>
       )}
 
+      {/* Secciones de texto largo (Pipa, Maragogi) */}
+      {c.secciones?.map((s, i) => <SeccionTexto key={s.titulo} s={s} i={i} waHref={waHref} />)}
+
       {/* Banner de foto full-bleed con texto */}
       {c.banner && (
         <section className="relative h-[340px] md:h-[440px] overflow-hidden">
@@ -259,26 +332,48 @@ function SeccionEditorial({ destino }) {
       {/* Playas */}
       {(c.playasDestacadas?.length > 0 || c.playasMas?.length > 0) && (
         <section className="px-margin-mobile md:px-margin-desktop max-w-container-max mx-auto py-14 md:py-20">
-          <h2 className={`${tituloSeccion} mb-10`} style={tituloEstilo}>{tx.playas}</h2>
+          <h2 className={`${tituloSeccion} ${c.playasIntro ? 'mb-4' : 'mb-10'}`} style={tituloEstilo}>{c.playasTitulo || tx.playas}</h2>
+          {c.playasIntro && (
+            <p className="font-body-lg text-body-lg text-on-surface-variant leading-relaxed max-w-3xl mb-10">{c.playasIntro}</p>
+          )}
 
-          {c.playasDestacadas?.length > 0 && (
+          {/* Playas con foto: fila foto + texto, alternando lados */}
+          {c.playasDestacadas?.some(p => p.imagen) && (
             <div className="space-y-10 mb-10">
-              {c.playasDestacadas.map((p, i) => (
-                <div key={p.nombre} className="grid md:grid-cols-2 gap-8 items-center">
+              {c.playasDestacadas.filter(p => p.imagen).map((p, i) => (
+                <div key={p.nombre} className={`grid md:grid-cols-2 gap-8 ${p.bloques ? 'items-start' : 'items-center'}`}>
                   <div className={`rounded-3xl overflow-hidden h-64 md:h-80 ${i % 2 === 1 ? 'md:order-2' : ''}`}>
                     <img src={p.imagen} alt={p.nombre} className="w-full h-full object-cover" />
                   </div>
                   <div className={i % 2 === 1 ? 'md:order-1' : ''}>
-                    <h3 className="font-display-hero uppercase text-hero-navy text-xl mb-3">{p.nombre}</h3>
-                    <p className="font-body-md text-body-md text-on-surface-variant leading-relaxed">{p.texto}</p>
+                    <h3 className={`font-display-hero uppercase text-hero-navy text-xl ${p.subtitulo ? 'mb-1' : 'mb-3'}`}>{p.nombre}</h3>
+                    {p.subtitulo && <p className="font-label-lg text-label-sm uppercase text-hero-navy/75 mb-3">{p.subtitulo}</p>}
+                    {p.bloques
+                      ? <Bloques bloques={p.bloques} />
+                      : <p className="font-body-md text-body-md text-on-surface-variant leading-relaxed">{p.texto}</p>}
                   </div>
                 </div>
               ))}
             </div>
           )}
 
+          {/* Playas sin foto: tarjetas de a dos, para no dejar media pantalla vacía */}
+          {c.playasDestacadas?.some(p => !p.imagen) && (
+            <div className="grid md:grid-cols-2 gap-5 mb-10">
+              {c.playasDestacadas.filter(p => !p.imagen).map((p, i, lista) => (
+                <div key={p.nombre} className={`bg-hero-cream rounded-2xl p-6 md:p-8 ${lista.length % 2 === 1 && i === lista.length - 1 ? 'md:col-span-2' : ''}`}>
+                  <h3 className={`font-display-hero uppercase text-hero-navy text-xl ${p.subtitulo ? 'mb-1' : 'mb-3'}`}>{p.nombre}</h3>
+                  {p.subtitulo && <p className="font-label-lg text-label-sm uppercase text-hero-navy/75 mb-3">{p.subtitulo}</p>}
+                  {p.bloques
+                    ? <Bloques bloques={p.bloques} />
+                    : <p className="font-body-md text-body-md text-on-surface-variant leading-relaxed">{p.texto}</p>}
+                </div>
+              ))}
+            </div>
+          )}
+
           {c.playasMas?.length > 0 && (
-            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            <div className={`grid gap-5 ${c.playasMas.length === 1 ? '' : c.playasMas.length === 2 ? 'sm:grid-cols-2' : 'sm:grid-cols-2 lg:grid-cols-3'}`}>
               {c.playasMas.map((p) => (
                 <div key={p.nombre} className="border border-hero-navy/15 rounded-2xl p-6">
                   <h3 className="font-display-hero uppercase text-hero-navy text-base mb-2">{p.nombre}</h3>
@@ -358,31 +453,6 @@ function SeccionEditorial({ destino }) {
   )
 }
 
-function CardHospedaje({ h }) {
-  const tx = useTextos(TEXTOS)
-  return (
-    <Link to={`/hoteles/${h.id}`}
-      className="group block rounded-2xl overflow-hidden bg-white border border-hero-navy/10 hover:border-hero-navy/40 hover:shadow-[0_10px_30px_rgba(7,46,64,0.08)] transition-all">
-      <div className="h-44 overflow-hidden bg-surface-variant">
-        {h.imagen ? (
-          <img src={h.imagen} alt={h.nombre} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
-        ) : (
-          <div className="w-full h-full flex items-center justify-center text-on-surface-variant font-body-md text-body-md">{tx.sinFoto}</div>
-        )}
-      </div>
-      <div className="p-4">
-        {h.tipo && (
-          <span className="inline-block font-label-lg text-label-sm uppercase bg-hero-cream text-hero-navy px-2.5 py-0.5 rounded-full mb-2">
-            {tx.tipos[h.tipo] || h.tipo}
-          </span>
-        )}
-        <h3 className="font-display-hero uppercase text-hero-navy text-base leading-tight mb-1">{h.nombre}</h3>
-        <Estrellas n={h.estrellas} />
-      </div>
-    </Link>
-  )
-}
-
 export default function DestinoDetalle() {
   const { id } = useParams()
   const { t, lang } = useLang()
@@ -392,18 +462,15 @@ export default function DestinoDetalle() {
   useSeo({ titulo: destino?.nombre, descripcion: destino?.descripcion, imagen: destino?.imagen })
 
   const [excursiones, setExcursiones] = useState([])
-  const [hospedajes, setHospedajes] = useState([])
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     if (!destino) { setLoading(false); return }
     setLoading(true)
-    Promise.all([
-      excursionesApi.getAll(),
-      hospedajesApi.getAll(),
-    ]).then(([{ data: exData }, { data: hospData }]) => {
+    // Los hospedajes ya no se muestran en el sitio público (2026-11-17): siguen en el panel
+    // para las propuestas, y Porto tiene la guía de zonas en /hoteles.
+    excursionesApi.getAll().then(({ data: exData }) => {
       setExcursiones((exData || []).map(normalizarExcursion).filter((e) => e.destino === destino.nombre))
-      setHospedajes((hospData || []).filter((h) => h.destino === destino.nombre))
       setLoading(false)
     }).catch(() => setLoading(false))
   }, [destino?.id])
@@ -420,7 +487,7 @@ export default function DestinoDetalle() {
 
   const paquetesDestino = excursiones.filter((e) => e.categoria === 'paquetes')
   const excursionesDestino = excursiones.filter((e) => e.categoria === 'excursiones')
-  const hayContenido = paquetesDestino.length > 0 || excursionesDestino.length > 0 || hospedajes.length > 0
+  const hayContenido = paquetesDestino.length > 0 || excursionesDestino.length > 0 || destino.id === 'porto'
   const whatsappHref = `https://wa.me/${config?.whatsapp || ''}?text=${encodeURIComponent(tx.waConsulta(destino.nombre))}`
 
   return (
@@ -444,7 +511,7 @@ export default function DestinoDetalle() {
             {destino.nombre}
           </h1>
           <p className="font-body-lg text-body-lg text-hero-cream/90 max-w-xl mb-8 leading-relaxed">
-            {destino.descripcion}
+            {destino.contenido?.bajada || destino.descripcion}
           </p>
           <div className="flex gap-4 flex-wrap">
             {hayContenido && (
@@ -486,25 +553,17 @@ export default function DestinoDetalle() {
               </div>
             )}
 
-            {/* Hospedajes */}
-            {hospedajes.length > 0 && (
-              <div className="mb-16">
-                <div className="flex items-end justify-between gap-4 mb-8 flex-wrap">
-                  <h2 className="font-display-hero uppercase text-hero-navy"
-                    style={{ fontSize: 'clamp(1.75rem, 3.5vw, 2.5rem)', letterSpacing: '0.01em' }}>
-                    {tx.hospedajesEn(destino.nombre)}
+            {/* Dónde alojarse: guía de zonas (solo Porto de Galinhas) */}
+            {destino.id === 'porto' && (
+              <div className="mb-16 rounded-2xl bg-hero-navy p-8 md:p-10 flex flex-col md:flex-row md:items-center md:justify-between gap-6">
+                <div>
+                  <h2 className="font-display-hero uppercase text-hero-yellow mb-2"
+                    style={{ fontSize: 'clamp(1.5rem, 3vw, 2.25rem)', letterSpacing: '0.01em' }}>
+                    {tx.guiaTitulo}
                   </h2>
-                  {hospedajes.length > HOSPEDAJES_PREVIEW && (
-                    <Link to={`/hoteles?destino=${encodeURIComponent(destino.nombre)}`}
-                      className="inline-flex items-center gap-1.5 font-label-lg text-label-sm uppercase text-hero-navy hover:opacity-70 transition-opacity">
-                      {tx.verLos(hospedajes.length)}
-                      <span aria-hidden="true" className="material-symbols-outlined text-[16px]">arrow_forward</span>
-                    </Link>
-                  )}
+                  <p className="font-body-md text-body-md text-hero-cream/90 max-w-xl">{tx.guiaTexto}</p>
                 </div>
-                <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                  {hospedajes.slice(0, HOSPEDAJES_PREVIEW).map((h) => <CardHospedaje key={h.id} h={h} />)}
-                </div>
+                <Link to="/hoteles" className={`${BTN_PRINCIPAL} flex-shrink-0`}>{tx.guiaBoton}</Link>
               </div>
             )}
 

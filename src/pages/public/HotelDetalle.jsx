@@ -24,21 +24,21 @@ function IconoCheck() {
 
 const TEXTOS = {
   es: {
-    noEncontrado: 'Hospedaje no encontrado', volverListado: '← Volver al listado', volverHoteles: '← Volver a hoteles',
+    noEncontrado: 'Hospedaje no encontrado', volverListado: '← Dónde alojarte', volverHoteles: '← Dónde alojarte',
     fotos: 'Fotos:', fotosHotel: '← Ver fotos del hotel', fotoDe: (i, n) => `foto ${i} de ${n}`, verFoto: (i, n) => `Ver foto ${i} de ${n}`,
     sinFoto: 'Sin foto', verMapa: 'Ver mapa', hasta: n => `Hasta ${n} personas`, servicios: 'Servicios del hotel',
     habitaciones: 'Tipos de habitación', nFotos: n => `${n} fotos`, huespedes: n => `hasta ${n} huéspedes`,
     tipos: { Pousada: 'Posada' },
   },
   pt: {
-    noEncontrado: 'Hospedagem não encontrada', volverListado: '← Voltar à lista', volverHoteles: '← Voltar aos hotéis',
+    noEncontrado: 'Hospedagem não encontrada', volverListado: '← Onde se hospedar', volverHoteles: '← Onde se hospedar',
     fotos: 'Fotos:', fotosHotel: '← Ver fotos do hotel', fotoDe: (i, n) => `foto ${i} de ${n}`, verFoto: (i, n) => `Ver foto ${i} de ${n}`,
     sinFoto: 'Sem foto', verMapa: 'Ver mapa', hasta: n => `Até ${n} pessoas`, servicios: 'Serviços do hotel',
     habitaciones: 'Tipos de quarto', nFotos: n => `${n} fotos`, huespedes: n => `até ${n} hóspedes`,
     tipos: { Departamento: 'Apartamento' },
   },
   en: {
-    noEncontrado: 'Accommodation not found', volverListado: '← Back to list', volverHoteles: '← Back to hotels',
+    noEncontrado: 'Accommodation not found', volverListado: '← Where to stay', volverHoteles: '← Where to stay',
     fotos: 'Photos:', fotosHotel: '← See hotel photos', fotoDe: (i, n) => `photo ${i} of ${n}`, verFoto: (i, n) => `See photo ${i} of ${n}`,
     sinFoto: 'No photo', verMapa: 'See map', hasta: n => `Up to ${n} people`, servicios: 'Hotel amenities',
     habitaciones: 'Room types', nFotos: n => `${n} photos`, huespedes: n => `up to ${n} guests`,

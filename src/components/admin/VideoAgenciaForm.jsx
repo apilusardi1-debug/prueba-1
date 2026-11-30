@@ -3,8 +3,15 @@ import { subirVideoAgencia, subirThumbnailVideoAgencia, MAX_MB_VIDEO_AGENCIA } f
 import { esLinkInstagram, normalizarLinkInstagram, urlEmbedInstagram } from '../../lib/instagram.js'
 
 export const EMPTY_VIDEO_AGENCIA = {
-  titulo: '', video_url: '', thumbnail_url: '', activo: true,
+  titulo: '', video_url: '', thumbnail_url: '', activo: true, seccion: 'home',
 }
+
+// Dónde se muestra cada video en el sitio (columna agencia_videos.seccion, migración
+// 20261117100000_agencia_videos_seccion.sql).
+export const SECCIONES_VIDEO = [
+  { valor: 'home', etiqueta: 'Home: Viví nuestros viajes' },
+  { valor: 'hospedajes', etiqueta: 'Hospedajes: room tours' },
+]
 
 const PESTANA = (activa) => `flex-1 py-2 rounded-lg text-xs font-semibold transition-colors ${
   activa ? 'bg-white dark:bg-zinc-700 text-gray-900 dark:text-zinc-100 shadow-sm' : 'text-gray-500 dark:text-zinc-400 hover:text-gray-700 dark:hover:text-zinc-200'
@@ -113,6 +120,14 @@ export default function VideoAgenciaForm({ form, setForm, error }) {
       </>)}
 
       <div>
+        <label className="block text-xs font-medium text-gray-600 dark:text-zinc-400 mb-1">Dónde se muestra</label>
+        <select value={form.seccion || 'home'} onChange={e => setForm(p => ({ ...p, seccion: e.target.value }))}
+          className="w-full border border-gray-200 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-400">
+          {SECCIONES_VIDEO.map(s => <option key={s.valor} value={s.valor}>{s.etiqueta}</option>)}
+        </select>
+      </div>
+
+      <div>
         <label className="block text-xs font-medium text-gray-600 dark:text-zinc-400 mb-1">Título (opcional)</label>
         <input type="text" value={form.titulo} onChange={e => setForm(p => ({ ...p, titulo: e.target.value }))}
           className="w-full border border-gray-200 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-400" />
@@ -121,7 +136,7 @@ export default function VideoAgenciaForm({ form, setForm, error }) {
       <label className="flex items-center gap-2 text-xs font-medium text-gray-600 dark:text-zinc-400">
         <input type="checkbox" checked={form.activo} onChange={e => setForm(p => ({ ...p, activo: e.target.checked }))}
           className="rounded border-gray-300 dark:border-zinc-600 text-brand-600 focus:ring-brand-400" />
-        Visible en la Home
+        Visible en el sitio
       </label>
     </div>
   )
@@ -134,5 +149,8 @@ export function datosDesdeFormVideo(form) {
     video_url: instagram ?? form.video_url.trim(),
     thumbnail_url: instagram ? '' : form.thumbnail_url.trim(),
     activo: form.activo,
+    // Hasta correr la migración de la columna, guardar "seccion" daría error: solo se manda
+    // si el video ya la tiene (la columna existe) o si se eligió Hospedajes.
+    ...(form.hayColumnaSeccion || form.seccion === 'hospedajes' ? { seccion: form.seccion || 'home' } : {}),
   }
 }

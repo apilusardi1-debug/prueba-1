@@ -126,19 +126,24 @@ export default function PaquetesInfo() {
       {formAbierto && <FormularioPaquete onClose={() => setFormAbierto(false)} />}
       {/* ── HERO ─────────────────────────────────────────────── */}
       <section className="bg-hero-navy pt-32 pb-16 md:pb-20">
-        <div className="px-margin-mobile md:px-margin-desktop max-w-container-max mx-auto">
-          <h1 className="font-display-hero uppercase text-hero-yellow leading-none"
-            style={{ fontSize: 'clamp(2.25rem, 5vw, 3.5rem)', letterSpacing: '0.01em' }}>
-            {tx.titulo}
-          </h1>
-          <p className="font-display-hero uppercase text-hero-cream mb-4"
-            style={{ fontSize: 'clamp(1.1rem, 2.2vw, 1.5rem)', letterSpacing: '0.03em' }}>
-            {tx.bajada}
-          </p>
-          <p className="font-body-md text-body-lg text-hero-cream/80 max-w-2xl mb-8">
-            {tx.intro}
-          </p>
-          <Boton />
+        <div className="px-margin-mobile md:px-margin-desktop max-w-container-max mx-auto md:grid md:grid-cols-[1.25fr_1fr] md:gap-12 lg:gap-16 md:items-center">
+          <div>
+            <h1 className="font-display-hero uppercase text-hero-yellow leading-none"
+              style={{ fontSize: 'clamp(2.25rem, 5vw, 3.5rem)', letterSpacing: '0.01em' }}>
+              {tx.titulo}
+            </h1>
+            <p className="font-display-hero uppercase text-hero-cream mb-4"
+              style={{ fontSize: 'clamp(1.1rem, 2.2vw, 1.5rem)', letterSpacing: '0.03em' }}>
+              {tx.bajada}
+            </p>
+            <p className="font-body-md text-body-lg text-hero-cream/80 max-w-2xl mb-8">
+              {tx.intro}
+            </p>
+            <Boton />
+          </div>
+          <div aria-hidden="true" className="hidden md:block rounded-3xl overflow-hidden h-80 lg:h-[360px]">
+            <img src="/viaje-a-medida.jpg" alt="" className="w-full h-full object-cover" style={{ objectPosition: '50% 46%' }} />
+          </div>
         </div>
       </section>
 

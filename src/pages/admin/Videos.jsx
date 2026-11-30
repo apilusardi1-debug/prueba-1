@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { agenciaVideosApi } from '../../lib/supabase.js'
-import VideoAgenciaForm, { EMPTY_VIDEO_AGENCIA, datosDesdeFormVideo } from '../../components/admin/VideoAgenciaForm.jsx'
+import VideoAgenciaForm, { EMPTY_VIDEO_AGENCIA, SECCIONES_VIDEO, datosDesdeFormVideo } from '../../components/admin/VideoAgenciaForm.jsx'
 import Ic from '../../components/admin/dashboard/Ic.jsx'
 import { esLinkInstagram, urlEmbedInstagram } from '../../lib/instagram.js'
 
@@ -27,13 +27,13 @@ export default function Videos() {
   }
 
   function abrirCrear() {
-    setForm(EMPTY_VIDEO_AGENCIA)
+    setForm({ ...EMPTY_VIDEO_AGENCIA, hayColumnaSeccion: videos.some(v => 'seccion' in v) })
     setError(null)
     setCreando(true)
   }
 
   function abrirEditar(v) {
-    setForm({ titulo: v.titulo || '', video_url: v.video_url || '', thumbnail_url: v.thumbnail_url || '', activo: v.activo })
+    setForm({ titulo: v.titulo || '', video_url: v.video_url || '', thumbnail_url: v.thumbnail_url || '', activo: v.activo, seccion: v.seccion || 'home', hayColumnaSeccion: 'seccion' in v })
     setError(null)
     setEditando(v.id)
   }
@@ -112,7 +112,7 @@ export default function Videos() {
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-xl font-semibold text-gray-900 dark:text-zinc-100">Videos</h2>
-          <p className="text-sm text-gray-500 dark:text-zinc-400 mt-1">Posteos de Instagram y videos propios para la sección "Viví nuestros viajes" de la Home</p>
+          <p className="text-sm text-gray-500 dark:text-zinc-400 mt-1">Posteos de Instagram y videos propios para "Viví nuestros viajes" de la Home y para los room tours de la página de Hospedajes</p>
         </div>
         <button onClick={abrirCrear}
           className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold bg-brand-600 dark:bg-brand-500 text-white hover:bg-brand-700 dark:hover:bg-brand-600 shadow-sm transition-colors">
@@ -148,6 +148,9 @@ export default function Videos() {
               </div>
               <div className="p-2.5 flex flex-col gap-2">
                 <p className="text-xs font-medium text-gray-700 dark:text-zinc-300 truncate">{v.titulo || 'Sin título'}</p>
+                <p className="text-[10px] text-gray-400 dark:text-zinc-500 truncate">
+                  {(SECCIONES_VIDEO.find(s => s.valor === (v.seccion || 'home')) || SECCIONES_VIDEO[0]).etiqueta}
+                </p>
                 <div className="flex items-center justify-between gap-1">
                   <div className="flex gap-1">
                     <button onClick={() => mover(idx, -1)} disabled={idx === 0}

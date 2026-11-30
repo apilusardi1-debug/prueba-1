@@ -143,8 +143,9 @@ const STATS_NOSOTROS = [
 
 const TEXTOS = {
   es: {
+    marca: 'Argentinos viviendo en el nordeste brasilero',
     titulo1: 'Hacé realidad el viaje', titulo2: 'de tus sueños',
-    bajada: 'Paquetes, hospedajes, paseos y traslados en Porto de Galinhas, Maragogi, Maceió, Pipa y Fernando de Noronha, con atención en español antes y durante todo tu viaje.',
+    bajada: 'Paquetes, hospedajes, paseos y traslados en Porto de Galinhas, Maragogi, Maceió, Pipa y Fernando de Noronha. Te atendemos en español antes y durante todo tu viaje.',
     armarPaquete: 'Armar mi paquete', verPaseos: 'Ver paseos',
     servPaquetes: 'Paquetes aéreos', servHoteles: 'Hoteles y posadas', servTraslados: 'Traslados privados', servPaseos: 'Paseos en español',
     destinosTitulo: 'Destinos favoritos', destinosBajada: 'Los lugares más elegidos por nuestros viajeros',
@@ -175,8 +176,9 @@ const TEXTOS = {
     verVideo: 'Ver video', seguinos: 'Seguinos en Instagram', cerrarVideo: 'Cerrar video', posteoInstagram: 'Posteo de Instagram de DreamTours',
   },
   pt: {
+    marca: 'Argentinos morando no nordeste brasileiro',
     titulo1: 'Realize a viagem', titulo2: 'dos seus sonhos',
-    bajada: 'Pacotes, hospedagens, passeios e traslados em Porto de Galinhas, Maragogi, Maceió, Pipa e Fernando de Noronha, com atendimento em espanhol antes e durante toda a sua viagem.',
+    bajada: 'Pacotes, hospedagens, passeios e traslados em Porto de Galinhas, Maragogi, Maceió, Pipa e Fernando de Noronha. Atendemos você em espanhol antes e durante toda a sua viagem.',
     armarPaquete: 'Montar meu pacote', verPaseos: 'Ver passeios',
     servPaquetes: 'Pacotes aéreos', servHoteles: 'Hotéis e pousadas', servTraslados: 'Traslados privativos', servPaseos: 'Passeios em espanhol',
     destinosTitulo: 'Destinos favoritos', destinosBajada: 'Os lugares mais escolhidos pelos nossos viajantes',
@@ -207,8 +209,9 @@ const TEXTOS = {
     verVideo: 'Ver vídeo', seguinos: 'Siga-nos no Instagram', cerrarVideo: 'Fechar vídeo', posteoInstagram: 'Post da DreamTours no Instagram',
   },
   en: {
+    marca: 'Argentinians living in Brazil’s Northeast',
     titulo1: 'Make the trip', titulo2: 'of your dreams',
-    bajada: 'Packages, accommodation, tours and transfers in Porto de Galinhas, Maragogi, Maceió, Pipa and Fernando de Noronha, with Spanish-speaking support before and throughout your trip.',
+    bajada: 'Packages, accommodation, tours and transfers in Porto de Galinhas, Maragogi, Maceió, Pipa and Fernando de Noronha. Spanish-speaking support before and throughout your trip.',
     armarPaquete: 'Build my package', verPaseos: 'See tours',
     servPaquetes: 'Flight packages', servHoteles: 'Hotels and inns', servTraslados: 'Private transfers', servPaseos: 'Tours in Spanish',
     destinosTitulo: 'Favorite destinations', destinosBajada: 'The places our travelers choose most',
@@ -310,7 +313,8 @@ export default function Home() {
     async function cargarVideos() {
       try {
         const { data, error } = await agenciaVideosApi.getAll()
-        if (!error && data) setVideosAgencia(data)
+        // Los room tours de hospedajes van en /hoteles, no acá (agencia_videos.seccion).
+        if (!error && data) setVideosAgencia(data.filter(v => (v.seccion || 'home') === 'home'))
       } catch (_) {}
     }
     cargarExcursiones()
@@ -334,6 +338,11 @@ export default function Home() {
         </div>
 
         <div className="relative z-10 px-margin-mobile md:px-margin-desktop w-full">
+          <p className="font-label-lg text-label-lg uppercase tracking-wide text-hero-cream/85 mb-3"
+            style={{ textShadow: '0 1px 12px rgba(7,46,64,0.6)' }}>
+            {tx.marca}
+          </p>
+
           {/* Titular principal */}
           <h1 className="font-display-hero uppercase text-hero-cream"
             style={{ fontSize: 'clamp(2.75rem, 6.8vw, 5.25rem)', lineHeight: 0.95, letterSpacing: '0.01em' }}>

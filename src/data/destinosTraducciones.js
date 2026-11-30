@@ -43,6 +43,15 @@ const TRADUCCIONES = {
         },
         galeria: [
           { alt: 'Barcos sobre o recife em Porto de Galinhas' },
+          { alt: 'Piscina natural entre os recifes de Porto de Galinhas' },
+          { alt: 'Jangadeiro com seu barco na água transparente' },
+          { alt: 'Água calma e transparente em Porto de Galinhas' },
+          { alt: 'Piscinas naturais de Porto de Galinhas' },
+        ],
+        videos: [
+          { titulo: 'As piscinas naturais' },
+          { titulo: 'Porto de Galinhas vista do alto' },
+          { titulo: 'Café da manhã com vista em Porto' },
         ],
         cierre: [
           { titulo: 'Como se locomover', texto: 'Além das jangadas até as piscinas, os passeios de buggy são um clássico para conhecer o litoral: numa mesma saída dá para percorrer Maracaípe, Cupe, Muro Alto e as piscinas naturais.' },
@@ -180,6 +189,15 @@ const TRADUCCIONES = {
         },
         galeria: [
           { alt: 'Boats on the reef at Porto de Galinhas' },
+          { alt: 'Natural pool among the reef at Porto de Galinhas' },
+          { alt: 'Jangadeiro with his boat in the clear water' },
+          { alt: 'Calm, clear water at Porto de Galinhas' },
+          { alt: 'Natural pools of Porto de Galinhas' },
+        ],
+        videos: [
+          { titulo: 'The natural pools' },
+          { titulo: 'Porto de Galinhas from the air' },
+          { titulo: 'Breakfast with a view in Porto' },
         ],
         cierre: [
           { titulo: 'Getting around', texto: 'Besides the jangadas to the pools, buggy rides are a classic way to see the coast: one trip can take in Maracaípe, Cupe, Muro Alto and the natural pools.' },

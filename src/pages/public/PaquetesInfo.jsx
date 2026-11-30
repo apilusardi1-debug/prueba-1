@@ -30,7 +30,7 @@ const TEXTOS = {
     combinaTexto: 'Podés sumar más de un destino en el mismo viaje: por ejemplo, Porto de Galinhas + Maceió, o Maragogi + Fernando de Noronha. Armamos los vuelos, hospedajes y traslados para que todo encaje.',
     comoTitulo: 'Cómo funciona',
     pasos: [
-      { titulo: 'Contanos tu viaje', texto: 'Qué destinos te interesan, las fechas, cuántos viajan (y la edad de los menores) y tu presupuesto.' },
+      { titulo: 'Contanos tu viaje', texto: 'Qué destinos te interesan, las fechas y cuántos viajan (con la edad de los menores).' },
       { titulo: 'Te armamos la propuesta', texto: 'Con opciones de vuelos, hospedaje y traslado pensadas para vos.' },
       { titulo: 'Confirmás y viajás acompañado', texto: 'Desde ese momento te asisten nuestras anfitrionas, antes de llegar y durante toda la estadía.' },
     ],
@@ -59,7 +59,7 @@ const TEXTOS = {
     combinaTexto: 'Você pode incluir mais de um destino na mesma viagem: por exemplo, Porto de Galinhas + Maceió, ou Maragogi + Fernando de Noronha. Organizamos voos, hospedagens e traslados para que tudo se encaixe.',
     comoTitulo: 'Como funciona',
     pasos: [
-      { titulo: 'Conte-nos sobre sua viagem', texto: 'Quais destinos te interessam, as datas, quantas pessoas viajam (e a idade dos menores) e seu orçamento.' },
+      { titulo: 'Conte-nos sobre sua viagem', texto: 'Quais destinos te interessam, as datas e quantas pessoas viajam (com a idade dos menores).' },
       { titulo: 'Montamos a proposta', texto: 'Com opções de voos, hospedagem e traslado pensadas para você.' },
       { titulo: 'Você confirma e viaja acompanhado', texto: 'A partir desse momento, nossas anfitriãs te atendem, antes de chegar e durante toda a estadia.' },
     ],
@@ -88,7 +88,7 @@ const TEXTOS = {
     combinaTexto: 'You can add more than one destination to the same trip: for example, Porto de Galinhas + Maceió, or Maragogi + Fernando de Noronha. We arrange flights, accommodation and transfers so everything fits together.',
     comoTitulo: 'How it works',
     pasos: [
-      { titulo: 'Tell us about your trip', texto: 'Which destinations interest you, your dates, how many are traveling (and the children’s ages) and your budget.' },
+      { titulo: 'Tell us about your trip', texto: 'Which destinations interest you, your dates and how many are traveling (with the children’s ages).' },
       { titulo: 'We put together a proposal', texto: 'With flight, accommodation and transfer options designed for you.' },
       { titulo: 'You confirm and travel with support', texto: 'From then on our hosts look after you, before you arrive and throughout your stay.' },
     ],

@@ -8,7 +8,7 @@ import {
 } from '../../../supabase/functions/_shared/pedidoWebPaquete.ts'
 
 // "Armar mi paquete": los mismos datos que pide el formulario del asistente por
-// WhatsApp. Al enviar se abre WhatsApp con el mensaje armado; el CRM lo reconoce
+// WhatsApp (sin presupuesto, que se sacó el 2026-11-30 a pedido de Abril). Al enviar se abre WhatsApp con el mensaje armado; el CRM lo reconoce
 // (_shared/pedidoWebPaquete.ts) y el lead entra al embudo de Paquetes ya filtrado.
 // El formulario se ve en el idioma del sitio, pero el mensaje sale siempre en español
 // (con los valores en español: hospedaje, país): así lo lee el CRM.
@@ -17,7 +17,7 @@ const TEXTOS = {
   es: {
     faltaNombre: 'Indicá tu nombre.', faltaDestino: 'Elegí al menos un destino.', faltaPais: 'Indicá desde qué país viajás.',
     faltaOrigen: 'Indicá tu ciudad de origen.', faltanEdades: 'Indicá la edad de cada menor.', faltaHospedaje: 'Elegí al menos un tipo de hospedaje.',
-    faltaPresupuesto: 'Indicá tu presupuesto, o marcá "Todavía no lo sé".', noSe: 'Todavía no lo sé', fechaPasada: 'Las fechas no pueden ser anteriores a hoy.',
+    fechaPasada: 'Las fechas no pueden ser anteriores a hoy.',
     nochesMax: n => `Entre esas fechas entran hasta ${n} noche${n !== 1 ? 's' : ''}.`, faltanFechas: 'Indicá entre qué fechas podés viajar.',
     fechasAlReves: 'La fecha "hasta" tiene que ser posterior a la fecha "desde".',
     demasiadasNoches: n => `Entre esas fechas entran como máximo ${n} noches.`,
@@ -25,7 +25,7 @@ const TEXTOS = {
     nombre: 'Nombre', destinos: 'Destinos', varios: '(podés elegir varios)', pais: 'País', elegi: 'Elegí', otro: 'Otro',
     paises: {}, origen: 'Ciudad de origen', ejemploOrigen: 'Ej: Rosario',
     pasajeros: 'Pasajeros', adultos: 'Adultos', menores: 'Menores', edadCadaMenor: 'Edad de cada menor', edadMenor: i => `Edad del menor ${i}`,
-    hospedaje: 'Hospedaje', hospedajes: {}, presupuesto: 'Presupuesto total (USD)', ejemploPresupuesto: 'Ej: 2500',
+    hospedaje: 'Hospedaje', hospedajes: {},
     cuando: '¿Cuándo podés viajar?', cuandoAyuda: 'El período en el que te gustaría viajar: buscamos la mejor opción dentro de esas fechas.',
     desde: 'Desde', hasta: 'Hasta', noches: 'Noches que querés quedarte',
     enviar: 'Enviar por WhatsApp', respuesta: 'Te respondemos por WhatsApp con tu propuesta a medida.',
@@ -34,7 +34,7 @@ const TEXTOS = {
   pt: {
     faltaNombre: 'Informe seu nome.', faltaDestino: 'Escolha pelo menos um destino.', faltaPais: 'Informe de qual país você viaja.',
     faltaOrigen: 'Informe sua cidade de origem.', faltanEdades: 'Informe a idade de cada menor.', faltaHospedaje: 'Escolha pelo menos um tipo de hospedagem.',
-    faltaPresupuesto: 'Informe seu orçamento, ou marque "Ainda não sei".', noSe: 'Ainda não sei', fechaPasada: 'As datas não podem ser anteriores a hoje.',
+    fechaPasada: 'As datas não podem ser anteriores a hoje.',
     nochesMax: n => `Entre essas datas cabem até ${n} noite${n !== 1 ? 's' : ''}.`, faltanFechas: 'Informe entre quais datas você pode viajar.',
     fechasAlReves: 'A data "até" tem que ser depois da data "de".',
     demasiadasNoches: n => `Entre essas datas cabem no máximo ${n} noites.`,
@@ -43,7 +43,6 @@ const TEXTOS = {
     paises: { 'Perú': 'Peru', 'Uruguay': 'Uruguai', 'Paraguay': 'Paraguai' }, origen: 'Cidade de origem', ejemploOrigen: 'Ex.: Rosario',
     pasajeros: 'Passageiros', adultos: 'Adultos', menores: 'Menores', edadCadaMenor: 'Idade de cada menor', edadMenor: i => `Idade do menor ${i}`,
     hospedaje: 'Hospedagem', hospedajes: { 'Posada/Departamento': 'Pousada/Apartamento', 'Resort All Inclusive': 'Resort all inclusive' },
-    presupuesto: 'Orçamento total (USD)', ejemploPresupuesto: 'Ex.: 2500',
     cuando: 'Quando você pode viajar?', cuandoAyuda: 'O período em que você gostaria de viajar: buscamos a melhor opção dentro dessas datas.',
     desde: 'De', hasta: 'Até', noches: 'Noites que você quer ficar',
     enviar: 'Enviar pelo WhatsApp', respuesta: 'Respondemos pelo WhatsApp com sua proposta sob medida.',
@@ -52,7 +51,7 @@ const TEXTOS = {
   en: {
     faltaNombre: 'Enter your name.', faltaDestino: 'Choose at least one destination.', faltaPais: 'Tell us which country you’re traveling from.',
     faltaOrigen: 'Enter your home city.', faltanEdades: 'Enter the age of each child.', faltaHospedaje: 'Choose at least one type of accommodation.',
-    faltaPresupuesto: 'Enter your budget, or tick "I don’t know yet".', noSe: 'I don’t know yet', fechaPasada: 'Dates can’t be earlier than today.',
+    fechaPasada: 'Dates can’t be earlier than today.',
     nochesMax: n => `Those dates fit up to ${n} night${n !== 1 ? 's' : ''}.`, faltanFechas: 'Tell us between which dates you can travel.',
     fechasAlReves: 'The "to" date must be after the "from" date.',
     demasiadasNoches: n => `Those dates fit at most ${n} nights.`,
@@ -61,7 +60,6 @@ const TEXTOS = {
     paises: { 'Perú': 'Peru' }, origen: 'Home city', ejemploOrigen: 'E.g. Rosario',
     pasajeros: 'Travelers', adultos: 'Adults', menores: 'Children', edadCadaMenor: 'Age of each child', edadMenor: i => `Age of child ${i}`,
     hospedaje: 'Accommodation', hospedajes: { 'Posada/Departamento': 'Inn/Apartment', 'Resort All Inclusive': 'All-inclusive resort' },
-    presupuesto: 'Total budget (USD)', ejemploPresupuesto: 'E.g. 2500',
     cuando: 'When can you travel?', cuandoAyuda: 'The period when you’d like to travel: we’ll find the best option within those dates.',
     desde: 'From', hasta: 'To', noches: 'Nights you want to stay',
     enviar: 'Send via WhatsApp', respuesta: 'We’ll reply on WhatsApp with your tailor-made proposal.',
@@ -104,11 +102,9 @@ export default function FormularioPaquete({ onClose }) {
   const [adultos, setAdultos] = useState(2)
   const [edades, setEdades] = useState([])
   const [hospedajes, setHospedajes] = useState([])
-  const [presupuesto, setPresupuesto] = useState('')
   const [desde, setDesde] = useState('')
   const [hasta, setHasta] = useState('')
   const [noches, setNoches] = useState(7)
-  const [presupuestoNoSe, setPresupuestoNoSe] = useState(false)
   const [error, setError] = useState(null)
   // Noches que entran entre las dos fechas; null mientras falte alguna
   const nochesDisponibles = desde && hasta && hasta > desde ? nochesEntre(desde, hasta) : null
@@ -131,7 +127,7 @@ export default function FormularioPaquete({ onClose }) {
   }, [])
 
   // El aviso de error se va apenas el cliente cambia algo
-  useEffect(() => { setError(null) }, [nombre, destinos, pais, origen, edades, hospedajes, presupuesto, presupuestoNoSe, desde, hasta, noches])
+  useEffect(() => { setError(null) }, [nombre, destinos, pais, origen, edades, hospedajes, desde, hasta, noches])
 
   function cambiarMenores(n) {
     setEdades(prev => n > prev.length ? [...prev, ...Array(n - prev.length).fill('')] : prev.slice(0, n))
@@ -139,7 +135,6 @@ export default function FormularioPaquete({ onClose }) {
 
   function enviar(e) {
     e.preventDefault()
-    const monto = Number(presupuesto)
     const falta =
       !nombre.trim() ? tx.faltaNombre :
       !destinos.length ? tx.faltaDestino :
@@ -147,7 +142,6 @@ export default function FormularioPaquete({ onClose }) {
       !origen.trim() ? tx.faltaOrigen :
       edades.some(x => x === '') ? tx.faltanEdades :
       !hospedajes.length ? tx.faltaHospedaje :
-      !presupuestoNoSe && !(monto > 0) ? tx.faltaPresupuesto :
       !desde || !hasta ? tx.faltanFechas :
       // Las fechas escritas a mano pueden saltear el mínimo del calendario
       desde < hoy() ? tx.fechaPasada :
@@ -156,7 +150,7 @@ export default function FormularioPaquete({ onClose }) {
     if (falta) { setError(falta); return }
     const texto = armarMensajePedidoPaquete({
       nombre: nombre.trim(), destinos, pais, origen: origen.trim(), adultos,
-      edadesMenores: edades, hospedajes, presupuesto: presupuestoNoSe ? null : monto, desde, hasta, noches,
+      edadesMenores: edades, hospedajes, desde, hasta, noches,
     })
     window.open(`https://wa.me/${config?.whatsapp || ''}?text=${encodeURIComponent(texto)}`, '_blank', 'noopener,noreferrer')
   }
@@ -226,18 +220,6 @@ export default function FormularioPaquete({ onClose }) {
           <div>
             <p className={LABEL}>{tx.hospedaje} <span className="normal-case font-normal text-on-surface-variant text-[12px]">{tx.varios}</span></p>
             <Opciones opciones={HOSPEDAJES_PAQUETE} elegidas={hospedajes} onChange={setHospedajes} etiqueta={o => tx.hospedajes[o] || o} />
-          </div>
-
-          <div>
-            <label className="block">
-              <span className={LABEL}>{tx.presupuesto}</span>
-              <input type="number" inputMode="numeric" min="0" step="100" value={presupuestoNoSe ? '' : presupuesto} placeholder={tx.ejemploPresupuesto}
-                disabled={presupuestoNoSe} onChange={e => setPresupuesto(e.target.value)} className={CAMPO + ' disabled:bg-surface disabled:opacity-60'} />
-            </label>
-            <label className="mt-2 flex items-center gap-2 font-body-md text-[13px] text-on-surface-variant cursor-pointer">
-              <input type="checkbox" checked={presupuestoNoSe} onChange={e => setPresupuestoNoSe(e.target.checked)} className="w-4 h-4 accent-hero-navy" />
-              {tx.noSe}
-            </label>
           </div>
 
           <div>

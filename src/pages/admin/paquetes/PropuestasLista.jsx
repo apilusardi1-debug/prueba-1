@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
-import { propuestasApi, subirDocumentoPropuesta } from '../../../lib/supabase.js'
+import { supabase, propuestasApi, subirDocumentoPropuesta } from '../../../lib/supabase.js'
 import { generarPDFCierre, generarPDFDetallesYServicios } from '../../../lib/pdfPlantillaCierre.js'
 import { EQUIPAJE_LABELS } from '../../../lib/pdfPlantillaAereos.js'
 import { IcTxt } from '../../../components/admin/dashboard/Ic.jsx'
@@ -44,6 +44,16 @@ const ESTADO_COLOR = {
 const TIPO_LABEL = {
   simple: { label: 'Simple', color: 'bg-gray-100 text-gray-600 dark:bg-zinc-800 dark:text-zinc-400' },
   combinada: { label: 'Combinada', color: 'bg-purple-100 text-purple-700 dark:bg-purple-950/40 dark:text-purple-400' },
+  combinada_uni: { label: 'Combinada uni', color: 'bg-blue-100 text-blue-700 dark:bg-blue-950/40 dark:text-blue-400' },
+  grupo: { label: 'Grupo', color: 'bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400' },
+}
+// Un tipo que todavía no esté en la lista no puede tirar abajo la pantalla entera
+function etiquetaTipo(tipo) {
+  return TIPO_LABEL[tipo || 'simple'] || { label: tipo, color: TIPO_LABEL.simple.color }
+}
+// Grupo: cada hospedaje trae el valor de cada familia (ya incluye vuelo y traslado)
+function totalFamilias(h) {
+  return (h?.valores_familia || []).reduce((sum, v) => sum + (parseFloat(v) || 0), 0)
 }
 
 const ORDENES = {
@@ -162,8 +172,30 @@ export default function PropuestasLista({ estado }) {
   // (chofer, guia, hotel) distinto del whatsapp del cliente.
   const [paseosNotas, setPaseosNotas] = useState('')
   const [telefonoInterno, setTelefonoInterno] = useState('')
+  // WhatsApp del cliente cuando la propuesta se generó sin él: se carga recién al
+  // elegir, con sugerencias de los contactos del CRM para que quede igual que ahí
+  const [whatsappCliente, setWhatsappCliente] = useState('')
+  const [contactos, setContactos] = useState([])
 
   useEffect(() => { cargar() }, [estado])
+
+  useEffect(() => {
+    setContactos([])
+    if (estado !== 'enviada' || !cerrandoPropuesta || cerrandoPropuesta.cliente_whatsapp) return
+    const texto = (whatsappCliente || cerrandoPropuesta.cliente_nombre || '').trim()
+    if (texto.length < 3) return
+    const esNumero = /^[\d\s+()-]+$/.test(texto)
+    let vigente = true
+    const espera = setTimeout(async () => {
+      const consulta = supabase.from('leads').select('nombre, whatsapp').not('whatsapp', 'is', null)
+      const { data } = await (esNumero
+        ? consulta.ilike('whatsapp', `%${soloDigitos(texto)}%`)
+        : consulta.ilike('nombre', `%${texto}%`)
+      ).order('created_at', { ascending: false }).limit(5)
+      if (vigente) setContactos(data || [])
+    }, 300)
+    return () => { vigente = false; clearTimeout(espera) }
+  }, [whatsappCliente, cerrandoPropuesta, estado])
 
   async function cargar() {
     setLoading(true)
@@ -242,6 +274,7 @@ export default function PropuestasLista({ estado }) {
     setHospedajeVoucherUrl(p.hospedaje_voucher_url || '')
     setPaseosNotas(p.paseos_notas || '')
     setTelefonoInterno(p.telefono_interno || '')
+    setWhatsappCliente('')
     setErrorCierre('')
   }
 
@@ -265,6 +298,11 @@ export default function PropuestasLista({ estado }) {
   }
 
   async function confirmarCierre() {
+    const numero = soloDigitos(whatsappCliente)
+    if (!cerrandoPropuesta.cliente_whatsapp && (!/^[\d\s+()-]+$/.test(whatsappCliente.trim()) || numero.length < 8)) {
+      setErrorCierre('Cargá el WhatsApp del cliente: elegí un contacto de la lista o escribí el número completo, con código de país.')
+      return
+    }
     setGenerandoCierre(true)
     setErrorCierre('')
     try {
@@ -301,6 +339,9 @@ export default function PropuestasLista({ estado }) {
         // el cliente terminó eligiendo. totalPago ya suma vuelo + traslado +
         // el hospedaje elegido (o todos, en combinada).
         total: totalPago,
+        // Se guarda antes del cambio de estado, así la propuesta ya queda unida
+        // al contacto cuando pasa a archivada
+        ...(numero ? { cliente_whatsapp: numero } : {}),
       }
       const { data: propuestaActualizada, error: errorUpdate } = await propuestasApi.update(cerrandoPropuesta.id, datosActualizados)
       if (errorUpdate) throw errorUpdate
@@ -408,10 +449,15 @@ export default function PropuestasLista({ estado }) {
     + (parseFloat(vuelo.traslado_costo_neto) || 0)
     + hospedajesElegidos.reduce((sum, h) => sum + (parseFloat(h?.costo_interno) || 0), 0)
     + trayectosTransfer.reduce((sum, d) => sum + (parseFloat(d.valor_agencia_traslado) || 0), 0)
-  const valorVentaTotalInterno = (parseFloat(vuelo.venta) || 0)
-    + (parseFloat(vuelo.traslado_venta) || 0)
-    + hospedajesElegidos.reduce((sum, h) => sum + (parseFloat(h?.precio) || 0), 0)
-    + trayectosTransfer.reduce((sum, d) => sum + (parseFloat(d.valor_cliente_traslado) || 0), 0)
+  // En grupo la venta es la suma de las familias de la opción elegida
+  const esGrupo = cerrandoPropuesta?.tipo_propuesta === 'grupo'
+  const precioVenta = h => esGrupo ? totalFamilias(h) : (parseFloat(h?.precio) || 0)
+  const valorVentaTotalInterno = esGrupo
+    ? hospedajesElegidos.reduce((sum, h) => sum + totalFamilias(h), 0)
+    : (parseFloat(vuelo.venta) || 0)
+      + (parseFloat(vuelo.traslado_venta) || 0)
+      + hospedajesElegidos.reduce((sum, h) => sum + precioVenta(h), 0)
+      + trayectosTransfer.reduce((sum, d) => sum + (parseFloat(d.valor_cliente_traslado) || 0), 0)
   // Equipaje opcional confirmado por el cliente (puede ser más de un tipo a
   // la vez, ej. carry on + valija 23) — se suma aparte porque no forma parte
   // de la propuesta original, es un adicional que el cliente pidió después.
@@ -523,7 +569,7 @@ export default function PropuestasLista({ estado }) {
             <tbody className="divide-y divide-gray-50 dark:divide-zinc-800">
               {propuestasFiltradas.map(p => {
                 const hospedajes = p.hospedajes_detalle || []
-                const tipo = TIPO_LABEL[p.tipo_propuesta || 'simple']
+                const tipo = etiquetaTipo(p.tipo_propuesta)
                 const adultos = p.cantidad_adultos ?? (p.tipo_propuesta ? null : p.cantidad_pasajeros)
                 const menores = p.cantidad_menores || 0
                 return (
@@ -554,7 +600,7 @@ export default function PropuestasLista({ estado }) {
                       {!adultos && !menores && '–'}
                     </td>
                     <td className="px-5 py-3">
-                      <span className={`text-xs font-medium px-2 py-1 rounded-full ${tipo.color}`}>{tipo.label}</span>
+                      <span className={`text-xs font-medium px-2 py-1 rounded-full whitespace-nowrap ${tipo.color}`}>{tipo.label}</span>
                     </td>
                     <td className="px-5 py-3 text-gray-700 dark:text-zinc-300 text-xs max-w-[160px]">
                       {hospedajes.length === 0 && '–'}
@@ -647,7 +693,7 @@ export default function PropuestasLista({ estado }) {
                 <tbody className="divide-y divide-gray-50 dark:divide-zinc-800">
                   {archivadasFiltradas.map(p => {
                     const hospedajes = p.hospedajes_detalle || []
-                    const tipo = TIPO_LABEL[p.tipo_propuesta || 'simple']
+                    const tipo = etiquetaTipo(p.tipo_propuesta)
                     return (
                       <tr key={p.id} className="hover:bg-gray-50 dark:hover:bg-zinc-800/50">
                         <td className="px-5 py-3">
@@ -669,7 +715,7 @@ export default function PropuestasLista({ estado }) {
                           {fechasViaje(p) || '–'}
                         </td>
                         <td className="px-5 py-3">
-                          <span className={`text-xs font-medium px-2 py-1 rounded-full ${tipo.color}`}>{tipo.label}</span>
+                          <span className={`text-xs font-medium px-2 py-1 rounded-full whitespace-nowrap ${tipo.color}`}>{tipo.label}</span>
                         </td>
                         <td className="px-5 py-3 text-gray-700 dark:text-zinc-300 text-xs max-w-[160px]">
                           {hospedajes.length === 0 && '–'}
@@ -736,6 +782,33 @@ export default function PropuestasLista({ estado }) {
                 <span className="font-medium">{cerrandoPropuesta.cliente_nombre}</span>
                 {cerrandoPropuesta.cliente_whatsapp && <span className="text-xs text-gray-400 dark:text-zinc-500">· {cerrandoPropuesta.cliente_whatsapp}</span>}
               </div>
+              {estado === 'enviada' && !cerrandoPropuesta.cliente_whatsapp && (() => {
+                const elegido = contactos.find(c => c.whatsapp === soloDigitos(whatsappCliente))
+                return (
+                  <div className="mt-3">
+                    <label className="text-xs text-gray-500 dark:text-zinc-400 mb-1 block">WhatsApp del cliente</label>
+                    <input value={whatsappCliente} onChange={e => { setWhatsappCliente(e.target.value); setErrorCierre('') }}
+                      placeholder="Buscar por nombre o número"
+                      className="w-full border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-gray-900 dark:text-zinc-100 placeholder-gray-400 dark:placeholder-zinc-500 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-400" />
+                    {!elegido && contactos.length > 0 && (
+                      <div className="mt-1 border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 rounded-xl divide-y divide-gray-100 dark:divide-zinc-800 overflow-hidden">
+                        {contactos.map(c => (
+                          <button key={c.whatsapp} type="button" onClick={() => { setWhatsappCliente(c.whatsapp); setErrorCierre('') }}
+                            className="w-full flex items-center justify-between gap-3 px-3 py-2 text-left hover:bg-gray-50 dark:hover:bg-zinc-800">
+                            <span className="text-sm text-gray-800 dark:text-zinc-200 truncate">{c.nombre || 'Sin nombre'}</span>
+                            <span className="text-xs text-gray-400 dark:text-zinc-500 font-mono">{c.whatsapp}</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    <p className="text-[11px] text-gray-400 dark:text-zinc-500 mt-1">
+                      {elegido
+                        ? `Contacto del CRM: ${elegido.nombre || 'Sin nombre'}`
+                        : 'Obligatorio. Con el número, la propuesta queda en la ficha del cliente.'}
+                    </p>
+                  </div>
+                )
+              })()}
             </div>
 
             {/* Vuelo elegido por el cliente — seleccionable si se cargó mas de una
@@ -813,7 +886,9 @@ export default function PropuestasLista({ estado }) {
                             <div className="min-w-0 flex-1">
                               <p className="text-sm font-medium text-gray-800 dark:text-zinc-200 truncate">{h.nombre}</p>
                               <p className="text-xs text-gray-400 dark:text-zinc-500">
-                                {formatPrecio(h.precio, h.moneda === 'ARS' ? 'ARS' : 'BRL')}{h.precio_publico === false ? ' (privada)' : ''}
+                                {esGrupo
+                                  ? `Grupo ${formatPrecio(totalFamilias(h), monedaPago)} · ${(h.valores_familia || []).map((v, f) => `F${f + 1} ${formatearNumero(v)}`).join(' · ')}`
+                                  : <>{formatPrecio(h.precio, h.moneda === 'ARS' ? 'ARS' : 'BRL')}{h.precio_publico === false ? ' (privada)' : ''}</>}
                               </p>
                             </div>
                             {seleccionado && <span className="text-brand-600 dark:text-brand-400 text-sm flex-shrink-0">✓</span>}
@@ -1066,13 +1141,17 @@ export default function PropuestasLista({ estado }) {
                       {vuelo.traslado_venta && `Venta: ${formatearNumero(vuelo.traslado_venta)}`}
                     </p>
                   )}
-                  {hospedajesElegidos.map((h, i) => (h.costo_interno || h.precio) && (
-                    <p key={i} className="text-xs text-gray-600 dark:text-zinc-300">
-                      Hospedaje{h.destino ? ` (${h.destino})` : ''} — {h.costo_interno && `Neto: ${formatearNumero(h.costo_interno)}`}
-                      {h.costo_interno && h.precio && ' · '}
-                      {h.precio && `Venta: ${formatearNumero(h.precio)}`}
-                    </p>
-                  ))}
+                  {hospedajesElegidos.map((h, i) => {
+                    const venta = esGrupo ? totalFamilias(h) : h.precio
+                    if (!h.costo_interno && !venta) return null
+                    return (
+                      <p key={i} className="text-xs text-gray-600 dark:text-zinc-300">
+                        Hospedaje{h.destino ? ` (${h.destino})` : ''} — {h.costo_interno && `Neto: ${formatearNumero(h.costo_interno)}`}
+                        {h.costo_interno && venta ? ' · ' : ''}
+                        {venta ? `${esGrupo ? 'Venta del grupo' : 'Venta'}: ${formatearNumero(venta)}` : ''}
+                      </p>
+                    )
+                  })}
                   {trayectosTransfer.map((d, i) => (
                     (d.valor_agencia_traslado || d.valor_cliente_traslado) && (
                       <p key={i} className="text-xs text-gray-600 dark:text-zinc-300">

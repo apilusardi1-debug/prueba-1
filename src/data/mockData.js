@@ -130,7 +130,7 @@ export const destinos = [
         { icono: 'directions_car', titulo: 'Cómo llegar', texto: 'A unos 50 km del Aeropuerto de Recife, aproximadamente una hora en auto por la ruta PE-009.' },
         { icono: 'waves', titulo: 'Piscinas naturales', texto: 'Se forman entre la arena y un arrecife de coral de casi 700 metros. Se ven mejor con marea media o baja.' },
         { icono: 'sailing', titulo: 'Cómo se llega', texto: 'En jangada, el bote de vela típico de la zona — no hace falta saber nadar. Ir por tu cuenta nadando requiere buen estado físico.' },
-        { icono: 'wb_sunny', titulo: 'Mejor época', texto: 'Sep-mar: temporada seca. Abr-ago: temporada de lluvias, más fuertes entre mayo y julio (aunque suelen ser cortas).' },
+        { icono: 'wb_sunny', titulo: 'Mejor época', texto: 'Todo el año, con un clima caribeño. La temporada de lluvias es en junio y julio.' },
         { icono: 'eco', titulo: 'Cuidá el arrecife', texto: 'Pisar el coral está prohibido: es frágil y muere al contacto. Se recomienda usar calzado de agua por los erizos.' },
         { icono: 'history_edu', titulo: 'Un nombre con historia', texto: 'Viene de la época colonial: tras prohibirse el tráfico de personas esclavizadas, quienes lo seguían haciendo en secreto usaban la frase en código "hay gallinas nuevas en el puerto" para avisar a los compradores.' },
       ],
@@ -141,8 +141,8 @@ export const destinos = [
       },
       epoca: {
         temporadas: [
-          { titulo: 'Septiembre a marzo', subtitulo: 'La época que recomendamos', texto: 'Temporada seca, con más sol y cielos despejados — temperaturas de entre 26° y 32°, ideales para pasar el día en las piscinas naturales.' },
-          { titulo: 'Abril a agosto', subtitulo: 'Temporada de lluvias', texto: 'Las lluvias suelen ser cortas e intercaladas con sol; los meses más lluviosos son mayo, junio y julio. El mar sigue apto para las piscinas naturales, pero con menos días soleados.' },
+          { titulo: 'Todo el año', subtitulo: 'La mejor época', texto: 'Porto de Galinhas tiene un clima caribeño: hace calor todo el año, así que cualquier momento es bueno para disfrutar de la playa.' },
+          { titulo: 'Junio y julio', subtitulo: 'Temporada de lluvias', texto: 'Las lluvias suelen ser cortas e intercaladas con sol. El mar sigue apto para las piscinas naturales, pero con menos días soleados.' },
         ],
       },
       actividad: {
@@ -207,7 +207,7 @@ export const destinos = [
         { icono: 'directions_car', titulo: 'Desde Porto de Galinhas', texto: 'Entre 1 h 45 min y 2 horas en auto, según el tránsito.' },
         { icono: 'flight_land', titulo: 'Cómo llegar', texto: 'Volando al aeropuerto de Recife o al de Maceió. Si llegás por Recife, Porto de Galinhas te queda literalmente de paso en el camino a Maragogi.' },
         { icono: 'waves', titulo: 'El mar', texto: 'Verde turquesa y sin olas. Igual que en Porto, el agua se mantiene cálida todo el año.' },
-        { icono: 'wb_sunny', titulo: 'El clima', texto: 'Tropical, con más frecuencia de lluvias en invierno, pero siempre con días a disposición para disfrutar de la playa.' },
+        { icono: 'wb_sunny', titulo: 'Mejor época', texto: 'Todo el año, con un clima caribeño. La temporada de lluvias es en junio y julio, pero siempre con días a disposición para disfrutar de la playa.' },
       ],
       fotoSecundaria: {
         titulo: 'Las playas del norte',
@@ -281,6 +281,15 @@ export const destinos = [
     descripcion: 'Capital de Alagoas. Playas urbanas, cocoteros y las famosas piscinas naturales de Pajuçara.',
     imagen: '/Maceio.jpeg',
     icono: '🌴',
+    // Por ahora solo la mejor época (pedido de Abril, 2026-11-30); falta el resto del contenido.
+    contenido: {
+      epoca: {
+        temporadas: [
+          { titulo: 'Todo el año', subtitulo: 'La mejor época', texto: 'Maceió tiene un clima caribeño: hace calor todo el año, así que cualquier momento es bueno para disfrutar de la playa.' },
+          { titulo: 'Junio y julio', subtitulo: 'Temporada de lluvias', texto: 'Son los meses en los que más llueve.' },
+        ],
+      },
+    },
   },
   {
     id: 'pipa',
@@ -299,7 +308,7 @@ export const destinos = [
         { icono: 'location_on', titulo: 'Dónde queda', texto: 'En el estado de Rio Grande do Norte, en el nordeste de Brasil.' },
         { icono: 'flight_land', titulo: 'Desde Natal', texto: 'Unas 2 horas en auto desde el aeropuerto de Natal.' },
         { icono: 'directions_car', titulo: 'Desde Recife', texto: 'Un poco más: casi 3 horas y media desde el aeropuerto de Recife.' },
-        { icono: 'wb_sunny', titulo: 'El clima', texto: 'Igual que en Porto y Maragogi, tropical: hace calor todo el año y las lluvias son más frecuentes durante el invierno. Eso sí, es un poco más caluroso que Porto.' },
+        { icono: 'wb_sunny', titulo: 'Mejor época', texto: 'Todo el año, con un clima caribeño. La temporada de lluvias es en junio y julio. Eso sí, es un poco más caluroso que Porto.' },
       ],
       fotoSecundaria: {
         titulo: 'Pipa de día y de noche',

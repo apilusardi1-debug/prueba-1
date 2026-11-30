@@ -156,7 +156,7 @@ const TEXTOS = {
     leerTripadvisor: 'Leer en TripAdvisor', verOpiniones: 'Ver todas las opiniones',
     faqTitulo: 'Preguntas frecuentes',
     faqs: [
-      { q: '¿Cuál es la mejor época para viajar?', a: 'La mejor época es entre septiembre y marzo, cuando llueve menos y las aguas son más cristalinas.' },
+      { q: '¿Cuál es la mejor época para viajar?', a: 'La mejor época es todo el año: el nordeste tiene un clima caribeño y la temporada de lluvias es en junio y julio. En Fernando de Noronha, la época que recomendamos es de junio a noviembre, cuando el mar está más calmo.' },
       { q: '¿Cómo funcionan las piscinas naturales?', a: 'Las piscinas se forman con la marea baja de día, cuando baja a 0,60 metros o menos. Nuestros guías conocen los horarios exactos de cada día para que no te pierdas el momento ideal.' },
       { q: '¿Qué moneda usan? ¿Cómo se paga?', a: 'La moneda es el Real brasileño (R$). Hoy en Brasil casi todo se paga con PIX, el sistema de pago con código QR: restaurantes, playas, mercados y hasta vendedores ambulantes. Antes de viajar, consultanos y te contamos cómo pagar con PIX desde tu país. La tarjeta internacional también se acepta en la mayoría de los hoteles y restaurantes.' },
       { q: '¿Necesito visa para entrar a Brasil?', a: 'Ciudadanos de Argentina y la mayoría de países latinoamericanos no necesitan visa para estadías turísticas menores a 90 días.' },
@@ -189,7 +189,7 @@ const TEXTOS = {
     leerTripadvisor: 'Ler no TripAdvisor', verOpiniones: 'Ver todas as avaliações',
     faqTitulo: 'Perguntas frequentes',
     faqs: [
-      { q: 'Qual é a melhor época para viajar?', a: 'A melhor época é entre setembro e março, quando chove menos e as águas ficam mais cristalinas.' },
+      { q: 'Qual é a melhor época para viajar?', a: 'A melhor época é o ano todo: o Nordeste tem clima caribenho e a temporada de chuvas é em junho e julho. Em Fernando de Noronha, a época que recomendamos é de junho a novembro, quando o mar está mais calmo.' },
       { q: 'Como funcionam as piscinas naturais?', a: 'As piscinas se formam com a maré baixa de dia, quando ela chega a 0,60 metro ou menos. Nossos guias conhecem os horários exatos de cada dia para você não perder o momento ideal.' },
       { q: 'Qual é a moeda? Como se paga?', a: 'A moeda é o Real (R$). Hoje no Brasil quase tudo se paga com PIX, o sistema de pagamento por QR code: restaurantes, praias, mercados e até vendedores ambulantes. Antes de viajar, fale conosco e explicamos como pagar com PIX do seu país. O cartão internacional também é aceito na maioria dos hotéis e restaurantes.' },
       { q: 'Preciso de visto para entrar no Brasil?', a: 'Cidadãos da Argentina e da maioria dos países latino-americanos não precisam de visto para estadias turísticas de até 90 dias.' },
@@ -222,7 +222,7 @@ const TEXTOS = {
     leerTripadvisor: 'Read on TripAdvisor', verOpiniones: 'See all reviews',
     faqTitulo: 'Frequently asked questions',
     faqs: [
-      { q: 'When is the best time to travel?', a: 'The best time is between September and March, when there is less rain and the water is clearest.' },
+      { q: 'When is the best time to travel?', a: 'Any time of year is a good time to go: the Northeast has a Caribbean climate, and the rainy season is June and July. For Fernando de Noronha, we recommend June to November, when the sea is calmer.' },
       { q: 'How do the natural pools work?', a: 'The pools form with the daytime low tide, when it drops to 0.60 meters or less. Our guides know the exact times for each day so you don’t miss the right moment.' },
       { q: 'What currency is used? How do I pay?', a: 'The currency is the Brazilian Real (R$). In Brazil today almost everything is paid with PIX, the QR code payment system: restaurants, beaches, markets and even street vendors. Before you travel, contact us and we’ll explain how to pay with PIX from your country. International cards are also accepted at most hotels and restaurants.' },
       { q: 'Do I need a visa to enter Brazil?', a: 'Citizens of Argentina and most Latin American countries don’t need a visa for tourist stays of up to 90 days. Citizens of the United States, Canada and Australia need an electronic visa (e-Visa).' },

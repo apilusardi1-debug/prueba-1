@@ -15,7 +15,7 @@ const TRADUCCIONES = {
           { titulo: 'Como chegar', texto: 'A cerca de 50 km do Aeroporto do Recife, aproximadamente uma hora de carro pela PE-009.' },
           { titulo: 'Piscinas naturais', texto: 'Formam-se entre a areia e um recife de coral de quase 700 metros. São melhores com maré média ou baixa.' },
           { titulo: 'Como se chega', texto: 'De jangada, o barco a vela típico da região — não é preciso saber nadar. Ir por conta própria nadando exige bom preparo físico.' },
-          { titulo: 'Melhor época', texto: 'Set-mar: estação seca. Abr-ago: estação de chuvas, mais fortes entre maio e julho (embora costumem ser curtas).' },
+          { titulo: 'Melhor época', texto: 'O ano todo, com clima caribenho. A temporada de chuvas é em junho e julho.' },
           { titulo: 'Cuide do recife', texto: 'É proibido pisar no coral: é frágil e morre com o contato. Recomenda-se usar calçado aquático por causa dos ouriços.' },
           { titulo: 'Um nome com história', texto: 'Vem da época colonial: depois da proibição do tráfico de pessoas escravizadas, quem continuava fazendo isso em segredo usava a frase em código "tem galinha nova no porto" para avisar os compradores.' },
         ],
@@ -25,8 +25,8 @@ const TRADUCCIONES = {
         },
         epoca: {
           temporadas: [
-            { titulo: 'Setembro a março', subtitulo: 'A época que recomendamos', texto: 'Estação seca, com mais sol e céu limpo — temperaturas entre 26° e 32°, ideais para passar o dia nas piscinas naturais.' },
-            { titulo: 'Abril a agosto', subtitulo: 'Estação de chuvas', texto: 'As chuvas costumam ser curtas e intercaladas com sol; os meses mais chuvosos são maio, junho e julho. O mar continua bom para as piscinas naturais, mas com menos dias de sol.' },
+            { titulo: 'O ano todo', subtitulo: 'A melhor época', texto: 'Porto de Galinhas tem clima caribenho: faz calor o ano todo, então qualquer momento é bom para aproveitar a praia.' },
+            { titulo: 'Junho e julho', subtitulo: 'Temporada de chuvas', texto: 'As chuvas costumam ser curtas e intercaladas com sol. O mar continua bom para as piscinas naturais, mas com menos dias de sol.' },
           ],
         },
         actividad: {
@@ -70,7 +70,13 @@ const TRADUCCIONES = {
       },
     },
     maragogi: { descripcion: 'O "Caribe brasileiro". Recifes de coral e piscinas naturais de águas turquesa.' },
-    maceio: { descripcion: 'Capital de Alagoas. Praias urbanas, coqueirais e as famosas piscinas naturais de Pajuçara.' },
+    maceio: {
+      descripcion: 'Capital de Alagoas. Praias urbanas, coqueirais e as famosas piscinas naturais de Pajuçara.',
+      contenido: { epoca: { temporadas: [
+        { titulo: 'O ano todo', subtitulo: 'A melhor época', texto: 'Maceió tem clima caribenho: faz calor o ano todo, então qualquer momento é bom para aproveitar a praia.' },
+        { titulo: 'Junho e julho', subtitulo: 'Temporada de chuvas', texto: 'São os meses em que mais chove.' },
+      ] } },
+    },
     pipa: { descripcion: 'Vila boêmia com falésias, golfinhos e o melhor surfe do Nordeste.' },
     noronha: {
       descripcion: 'Arquipélago protegido. O melhor mergulho e snorkel do Brasil, com golfinhos e tartarugas.',
@@ -161,7 +167,7 @@ const TRADUCCIONES = {
           { titulo: 'Getting there', texto: 'About 50 km from Recife Airport, roughly an hour by car on the PE-009 highway.' },
           { titulo: 'Natural pools', texto: 'They form between the sand and a coral reef almost 700 meters long. They’re best at mid or low tide.' },
           { titulo: 'Reaching the pools', texto: 'By jangada, the traditional local sailboat — you don’t need to know how to swim. Swimming out on your own requires good fitness.' },
-          { titulo: 'Best time to go', texto: 'Sep–Mar: dry season. Apr–Aug: rainy season, heaviest from May to July (though showers are usually short).' },
+          { titulo: 'Best time to go', texto: 'All year round, with a Caribbean climate. The rainy season is June and July.' },
           { titulo: 'Protect the reef', texto: 'Stepping on the coral is forbidden: it’s fragile and dies on contact. Water shoes are recommended because of sea urchins.' },
           { titulo: 'A name with history', texto: 'It dates back to colonial times: after the slave trade was banned, those who kept doing it in secret used the code phrase "there are new chickens in the port" to alert buyers.' },
         ],
@@ -171,8 +177,8 @@ const TRADUCCIONES = {
         },
         epoca: {
           temporadas: [
-            { titulo: 'September to March', subtitulo: 'The season we recommend', texto: 'Dry season, with more sun and clear skies — temperatures between 26° and 32°C, ideal for spending the day at the natural pools.' },
-            { titulo: 'April to August', subtitulo: 'Rainy season', texto: 'Rain usually comes in short spells with sunshine in between; the wettest months are May, June and July. The sea is still fine for the natural pools, but with fewer sunny days.' },
+            { titulo: 'All year round', subtitulo: 'The best time', texto: 'Porto de Galinhas has a Caribbean climate: it’s warm all year round, so any time is a good time to enjoy the beach.' },
+            { titulo: 'June and July', subtitulo: 'Rainy season', texto: 'Rain usually comes in short spells with sunshine in between. The sea is still fine for the natural pools, but with fewer sunny days.' },
           ],
         },
         actividad: {
@@ -216,7 +222,13 @@ const TRADUCCIONES = {
       },
     },
     maragogi: { descripcion: 'The "Brazilian Caribbean". Coral reefs and natural pools of turquoise water.' },
-    maceio: { descripcion: 'Capital of Alagoas. City beaches, coconut palms and the famous natural pools of Pajuçara.' },
+    maceio: {
+      descripcion: 'Capital of Alagoas. City beaches, coconut palms and the famous natural pools of Pajuçara.',
+      contenido: { epoca: { temporadas: [
+        { titulo: 'All year round', subtitulo: 'The best time', texto: 'Maceió has a Caribbean climate: it’s warm all year round, so any time is a good time to enjoy the beach.' },
+        { titulo: 'June and July', subtitulo: 'Rainy season', texto: 'These are the rainiest months.' },
+      ] } },
+    },
     pipa: { descripcion: 'A bohemian village with cliffs, dolphins and the best surfing in the Northeast.' },
     noronha: {
       descripcion: 'A protected archipelago. The best diving and snorkeling in Brazil, with dolphins and turtles.',

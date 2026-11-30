@@ -154,7 +154,7 @@ function SeccionEditorial({ destino }) {
   return (
     <>
       {/* Sobre el destino + datos prácticos */}
-      <section className="px-margin-mobile md:px-margin-desktop max-w-container-max mx-auto pt-14 md:pt-20">
+      {c.intro && <section className="px-margin-mobile md:px-margin-desktop max-w-container-max mx-auto pt-14 md:pt-20">
         <p className="font-body-lg text-body-lg text-on-surface-variant leading-relaxed mb-6">
           {c.intro}
         </p>
@@ -175,7 +175,7 @@ function SeccionEditorial({ destino }) {
             ))}
           </div>
         )}
-      </section>
+      </section>}
 
       {/* ¿Noronha es caro? */}
       {c.caro && (
@@ -568,7 +568,7 @@ export default function DestinoDetalle() {
             )}
 
             {/* Sin contenido comercial ni editorial todavía */}
-            {!hayContenido && !destino.contenido && (
+            {!hayContenido && !destino.contenido?.intro && (
               <div className="text-center py-16">
                 <span aria-hidden="true" className="material-symbols-outlined text-5xl text-on-surface-variant mb-4 block">beach_access</span>
                 <p className="font-display-hero uppercase text-hero-navy text-2xl mb-3">{tx.pronto(destino.nombre)}</p>

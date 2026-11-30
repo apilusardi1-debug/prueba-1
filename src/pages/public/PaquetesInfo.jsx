@@ -26,8 +26,6 @@ const TEXTOS = {
       { titulo: 'Hospedaje', texto: 'Encontramos tu hospedaje ideal según tu presupuesto.' },
       { titulo: 'Traslado privado', texto: 'Coordinamos tu traslado privado del aeropuerto a tu alojamiento.' },
     ],
-    combinaTitulo: 'Combiná destinos',
-    combinaTexto: 'Podés sumar más de un destino en el mismo viaje: por ejemplo, Porto de Galinhas + Maceió, o Maragogi + Fernando de Noronha. Armamos los vuelos, hospedajes y traslados para que todo encaje.',
     comoTitulo: 'Cómo funciona',
     pasos: [
       { titulo: 'Contanos tu viaje', texto: 'Qué destinos te interesan, las fechas y cuántos viajan (con la edad de los menores).' },
@@ -35,9 +33,7 @@ const TEXTOS = {
       { titulo: 'Confirmás y viajás acompañado', texto: 'Desde ese momento te asisten nuestras anfitrionas, antes de llegar y durante toda la estadía.' },
     ],
     acompTitulo: 'Te acompañamos todo el viaje',
-    acomp1: 'Vas a contar con el acompañamiento de nuestras anfitrionas,', acomp1b: 'que te asisten antes de llegar y durante toda tu estadía.',
-    anfitrionas: 'Agostina y Victoria',
-    acomp2: 'Ellas te envían el check-in y las tarjetas de embarque, y te ayudan con cualquier gestión que necesites.',
+    acompTexto: 'Nuestro paquete incluye el servicio de anfitrionas, que te acompañan en todos los preparativos antes del viaje y también en el destino.',
     gestiones: [
       'Contratación del seguro de viaje', 'Equipaje adicional', 'Compra y selección de asientos',
       'Excursiones y paseos de Dream Tours', 'Pago de saldos pendientes', 'Asistencia y orientación durante todo el viaje',
@@ -55,8 +51,6 @@ const TEXTOS = {
       { titulo: 'Hospedagem', texto: 'Encontramos a hospedagem ideal para o seu orçamento.' },
       { titulo: 'Traslado privativo', texto: 'Coordenamos seu traslado privativo do aeroporto até a sua acomodação.' },
     ],
-    combinaTitulo: 'Combine destinos',
-    combinaTexto: 'Você pode incluir mais de um destino na mesma viagem: por exemplo, Porto de Galinhas + Maceió, ou Maragogi + Fernando de Noronha. Organizamos voos, hospedagens e traslados para que tudo se encaixe.',
     comoTitulo: 'Como funciona',
     pasos: [
       { titulo: 'Conte-nos sobre sua viagem', texto: 'Quais destinos te interessam, as datas e quantas pessoas viajam (com a idade dos menores).' },
@@ -64,9 +58,7 @@ const TEXTOS = {
       { titulo: 'Você confirma e viaja acompanhado', texto: 'A partir desse momento, nossas anfitriãs te atendem, antes de chegar e durante toda a estadia.' },
     ],
     acompTitulo: 'Acompanhamos você a viagem toda',
-    acomp1: 'Você vai contar com o acompanhamento das nossas anfitriãs,', acomp1b: 'que te atendem antes de chegar e durante toda a sua estadia.',
-    anfitrionas: 'Agostina e Victoria',
-    acomp2: 'Elas enviam o check-in e os cartões de embarque e te ajudam com tudo o que você precisar.',
+    acompTexto: 'Nosso pacote inclui o serviço de anfitriãs, que acompanham você em todos os preparativos antes da viagem e também no destino.',
     gestiones: [
       'Contratação do seguro viagem', 'Bagagem adicional', 'Compra e escolha de assentos',
       'Excursões e passeios da Dream Tours', 'Pagamento de saldos pendentes', 'Assistência e orientação durante toda a viagem',
@@ -84,8 +76,6 @@ const TEXTOS = {
       { titulo: 'Accommodation', texto: 'We find the right place to stay for your budget.' },
       { titulo: 'Private transfer', texto: 'We arrange your private transfer from the airport to your accommodation.' },
     ],
-    combinaTitulo: 'Combine destinations',
-    combinaTexto: 'You can add more than one destination to the same trip: for example, Porto de Galinhas + Maceió, or Maragogi + Fernando de Noronha. We arrange flights, accommodation and transfers so everything fits together.',
     comoTitulo: 'How it works',
     pasos: [
       { titulo: 'Tell us about your trip', texto: 'Which destinations interest you, your dates and how many are traveling (with the children’s ages).' },
@@ -93,9 +83,7 @@ const TEXTOS = {
       { titulo: 'You confirm and travel with support', texto: 'From then on our hosts look after you, before you arrive and throughout your stay.' },
     ],
     acompTitulo: 'We’re with you the whole trip',
-    acomp1: 'You’ll have the support of our hosts,', acomp1b: 'who help you before you arrive and throughout your stay.',
-    anfitrionas: 'Agostina and Victoria',
-    acomp2: 'They send you your check-in and boarding passes, and help with anything you need.',
+    acompTexto: 'Our package includes our host service: our hosts support you with all your pre-trip preparations and at your destination.',
     gestiones: [
       'Travel insurance', 'Extra baggage', 'Seat purchase and selection',
       'Dream Tours excursions and tours', 'Payment of outstanding balances', 'Assistance and guidance throughout the trip',
@@ -162,11 +150,7 @@ export default function PaquetesInfo() {
           ))}
         </div>
 
-        {/* Destinos combinables */}
-        <h2 className="font-display-hero uppercase text-hero-navy mb-2" style={TITULO_ESTILO}>{tx.combinaTitulo}</h2>
-        <p className="font-body-md text-body-md text-on-surface-variant max-w-2xl mb-6">
-          {tx.combinaTexto}
-        </p>
+        {/* Destinos */}
         <div className="grid grid-cols-2 md:grid-cols-5 gap-3 md:gap-4 mb-14">
           {destinos.map(d => (
             <Link key={d.id} to={`/destinos/${d.id}`}
@@ -201,11 +185,8 @@ export default function PaquetesInfo() {
             <h2 className="font-display-hero uppercase text-hero-cream mb-3" style={TITULO_ESTILO}>
               {tx.acompTitulo}
             </h2>
-            <p className="font-body-md text-body-md text-hero-cream/80 mb-4">
-              {tx.acomp1} <span className="text-hero-yellow">{tx.anfitrionas}</span>, {tx.acomp1b}
-            </p>
             <p className="font-body-md text-body-md text-hero-cream/80">
-              {tx.acomp2}
+              {tx.acompTexto}
             </p>
             {/* En el celular el botón va debajo de la lista */}
             <div className="hidden md:block mt-8"><Boton /></div>

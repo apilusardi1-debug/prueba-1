@@ -25,14 +25,13 @@ const ZONAS_BASE = [
   { id: 'cupe',      lat: -8.4741, lng: -34.9949, color: '#1a9e8f' },
   { id: 'centro',    lat: -8.5040, lng: -35.0010, color: '#e0a100' },
   { id: 'maracaipe', lat: -8.5300, lng: -35.0090, color: '#d4572a' },
-  { id: 'serrambi',  lat: -8.5744, lng: -35.0370, color: '#6b4fa3' },
 ]
 
 const TEXTOS = {
   es: {
     titulo: 'Dónde alojarte en Porto de Galinhas',
     bajada: 'Cada zona tiene su playa y su ritmo. Te contamos las diferencias para que elijas la que va con tu viaje.',
-    seoDescripcion: 'Muro Alto, Cupe, el centro, Maracaípe o Serrambi: diferencias entre las zonas de Porto de Galinhas y tips para elegir dónde alojarte según la playa que te gusta.',
+    seoDescripcion: 'Muro Alto, Cupe, el centro o Maracaípe: diferencias entre las zonas de Porto de Galinhas y tips para elegir dónde alojarte según la playa que te gusta.',
     mapaTitulo: 'Las zonas, de norte a sur',
     mapaBajada: 'Tocá una zona en el mapa o en la lista para ver cómo es.',
     mapaError: 'No pudimos cargar el mapa. Igual podés ver cada zona en la lista.',
@@ -46,15 +45,15 @@ const TEXTOS = {
         resumen: 'Mar calmo, de piscina, protegido por un arrecife.',
         texto: 'Un arrecife largo frente a la costa frena las olas y forma una gran piscina natural de agua tibia y poco profunda. Es la zona de los resorts all inclusive y de los condominios frente al mar, con mucho espacio y poca gente en la arena.',
         ideal: 'Familias con chicos, quienes buscan descanso y resorts con todo incluido.',
-        ojo: 'Queda lejos del centro: para salir a comer o pasear vas a necesitar auto o traslado.',
+        ojo: 'Queda lejos del centro: para salir a comer o pasear vas a necesitar auto, Uber o traslado.',
       },
       cupe: {
         nombre: 'Cupe',
         distancia: 'unos 10 min en auto',
-        resumen: 'Playa larga y abierta, tranquila y cerca de todo.',
-        texto: 'Una playa ancha y extensa, ideal para caminar. Hay muchos departamentos y flats frente al mar y algunos resorts. Es más tranquila que el centro, pero queda a pocos minutos.',
-        ideal: 'Quienes quieren estar frente al mar con la comodidad de un departamento y el centro cerca.',
-        ojo: 'El mar tiene algo más de movimiento que en Muro Alto.',
+        resumen: 'Un lugar tranquilo, cerca del centro.',
+        texto: 'Esta zona cuenta con varios tipos de alojamiento. Es más tranquila que el centro, pero queda a pocos minutos. Su playa es ancha y extensa, ideal para caminar, y tiene más oleaje.',
+        ideal: 'Quienes buscan tranquilidad sin alejarse del centro.',
+        ojo: 'La playa tiene más oleaje que la de Muro Alto.',
       },
       centro: {
         nombre: 'Centro (Vila)',
@@ -72,18 +71,10 @@ const TEXTOS = {
         ideal: 'Surfistas, viajeros jóvenes y quienes buscan un ambiente más natural.',
         ojo: 'Por las olas, no es el mar ideal para chicos chicos.',
       },
-      serrambi: {
-        nombre: 'Serrambi',
-        distancia: 'unos 25-30 min en auto',
-        resumen: 'Alejada y tranquila, para desconectar.',
-        texto: 'Más al sur y lejos del movimiento, con arrecifes que con marea baja forman piscinas de agua calma. Hay condominios, casas y algunos resorts.',
-        ideal: 'Quienes buscan silencio y desconexión total.',
-        ojo: 'Vas a depender del auto o de traslados para casi todo.',
-      },
     },
     tipsTitulo: 'Tips para elegir',
     tips: [
-      { icono: 'directions_walk', titulo: '¿Viajás sin auto?', texto: 'Elegí el centro o una zona cerca, como Cupe: vas a poder moverte caminando o con traslados cortos.' },
+      { icono: 'directions_walk', titulo: '¿Viajás sin auto?', texto: 'No te preocupes: acá Uber funciona súper bien, es económico y tiene buena frecuencia.' },
       { icono: 'family_restroom', titulo: '¿Con chicos chicos?', texto: 'Muro Alto tiene el mar más calmo, sin olas, ideal para que los más chicos jueguen en el agua.' },
       { icono: 'surfing', titulo: '¿Te gustan las olas?', texto: 'Maracaípe es la playa del surf, con escuelitas y alquiler de tablas.' },
       { icono: 'restaurant', titulo: '¿Querés salir a cenar caminando?', texto: 'El centro concentra los restaurantes, bares y la vida nocturna.' },

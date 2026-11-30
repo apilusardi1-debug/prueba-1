@@ -53,7 +53,9 @@ export default function MapaZonas({ zonas, elegida, onElegir, etiquetaError }) {
         mk.on('click', () => onElegir?.(z.id))
         marcadores.current[z.id] = mk
       })
-      m.fitBounds(L.latLngBounds(zonas.map(z => [z.lat, z.lng])), { padding: [40, 40] })
+      // Más margen arriba que abajo: así el nombre "Serrambi", que viene dibujado en el mapa de
+      // OpenStreetMap, queda fuera del encuadre inicial (pedido de Abril: no mencionarlo).
+      m.fitBounds(L.latLngBounds(zonas.map(z => [z.lat, z.lng])), { paddingTopLeft: [40, 70], paddingBottomRight: [40, 10] })
       mapa.current = m
     }).catch(() => { if (!cancelado) setError(true) })
     return () => {

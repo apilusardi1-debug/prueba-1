@@ -14,7 +14,7 @@ const TEXTOS = {
     seoTitulo: 'Paseos en español',
     seoDescripcion: 'Paseos en español por Porto de Galinhas, Maragogi, Carneiros, Santo Aleixo y más. Elegí los que te gustan y consultá disponibilidad por WhatsApp.',
     titulos: { paquetes: 'Paquetes aéreos', excursiones: 'Paseos', traslados: 'Traslados' }, catalogo: 'Catálogo',
-    subPaseos: 'Todos nuestros paseos incluyen guía en español y traslado privado',
+    subPaseos: 'Paseos y actividades con atención en español',
     subGeneral: 'Encontrá tu próximo viaje al Nordeste Brasilero',
     buscar: 'Buscar por destino o nombre...',
     sinResultados: { excursiones: 'No encontramos paseos con esa búsqueda.', traslados: 'No encontramos traslados con esa búsqueda.', paquetes: 'No encontramos paquetes con esa búsqueda.' },
@@ -26,7 +26,7 @@ const TEXTOS = {
     seoTitulo: 'Passeios em espanhol',
     seoDescripcion: 'Passeios em espanhol por Porto de Galinhas, Maragogi, Carneiros, Santo Aleixo e mais. Escolha os que você gosta e consulte a disponibilidade pelo WhatsApp.',
     titulos: { paquetes: 'Pacotes aéreos', excursiones: 'Passeios', traslados: 'Traslados' }, catalogo: 'Catálogo',
-    subPaseos: 'Todos os nossos passeios incluem guia em espanhol e traslado privativo',
+    subPaseos: 'Passeios e atividades com atendimento em espanhol',
     subGeneral: 'Encontre sua próxima viagem ao Nordeste brasileiro',
     buscar: 'Buscar por destino ou nome...',
     sinResultados: { excursiones: 'Não encontramos passeios com essa busca.', traslados: 'Não encontramos traslados com essa busca.', paquetes: 'Não encontramos pacotes com essa busca.' },
@@ -38,7 +38,7 @@ const TEXTOS = {
     seoTitulo: 'Tours in Spanish',
     seoDescripcion: 'Spanish-speaking tours in Porto de Galinhas, Maragogi, Carneiros, Santo Aleixo and more. Pick the ones you like and check availability on WhatsApp.',
     titulos: { paquetes: 'Flight packages', excursiones: 'Tours', traslados: 'Transfers' }, catalogo: 'Catalog',
-    subPaseos: 'All our tours include a Spanish-speaking guide and private transfer',
+    subPaseos: 'Tours and activities with service in Spanish',
     subGeneral: 'Find your next trip to Northeast Brazil',
     buscar: 'Search by destination or name...',
     sinResultados: { excursiones: 'No tours match your search.', traslados: 'No transfers match your search.', paquetes: 'No packages match your search.' },
@@ -74,9 +74,8 @@ export default function Catalogo({ categoria }) {
   })
 
   const tituloLabel = tx.titulos[categoria] || tx.catalogo
-  // Los paseos (ex "Excursiones") siempre incluyen guía en español y traslado
-  // privado — dato importante para el cliente, se aclara acá en vez del
-  // subtítulo genérico que comparten las demás categorías.
+  // No todos los paseos incluyen guía y traslado privado (paramotor, jangada...):
+  // eso va en "Incluye" de cada uno (2026-11-30). Acá, solo la atención en español.
   const subtituloLabel = categoria === 'excursiones' ? tx.subPaseos : tx.subGeneral
 
   return (

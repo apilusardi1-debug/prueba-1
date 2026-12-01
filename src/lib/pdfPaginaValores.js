@@ -2,9 +2,9 @@ import { rgb, PDFName, PDFArray, PDFString } from 'pdf-lib'
 import { pathRectRedondeado } from './pdfPlantillaAereos.js'
 
 // Última página de la propuesta: "TODOS LOS VALORES". Junta en una sola hoja todo lo que ve el
-// cliente: la base del viaje (combinada), cada hospedaje con su valor agrupado por destino, el
+// cliente: aéreos y traslados (combinada), cada hospedaje con su valor agrupado por destino, el
 // equipaje opcional y el botón al catálogo de paseos.
-// Organizada en bloques (base, una tabla por destino, equipaje, catálogo) pero con NUESTRO estilo: la
+// Organizada en bloques (aéreos, una tabla por destino, equipaje, catálogo) pero con NUESTRO estilo: la
 // misma hoja de plantilla que los hospedajes (encabezado, fondo crema, pie con el logo), tipografía
 // Bebas, azul oscuro, crema y verde de los botones, y la línea negra fina entre renglones.
 // Solo recibe lo que es público: nunca costos ni valores marcados como privados.
@@ -74,11 +74,14 @@ function achicar(texto, font, size, ancho, minimo = 6) {
   return s
 }
 
+const altoVuelo = (vuelo, compacta) => (compacta ? 24 : 28) + vuelo.lineas.length * (compacta ? 14 : 16)
+const altoViaje = (v, compacta) => v.vuelos.reduce((s, vuelo) => s + altoVuelo(vuelo, compacta), 0) + (v.traslados ? 28 : 0)
+
 /**
  * datos = {
  *   resumen: 'RESUMEN · 11 AL 21 DE FEBRERO DE 2027 · 10 NOCHES',
  *   subtitulo: 'Valores en dólares, totales para los 2 pasajeros. ...',
- *   base: { texto, monto, nota } | null,           // combinada: vuelo + traslados
+ *   viaje: { vuelos: [{ lineas, monto }], traslados, nota } | null,  // combinada: aéreos y traslados
  *   secciones: [{ titulo, colMedia, colDer, filas: [{ nombre, sub, medio, monto }] }],
  *   equipaje: [{ etiqueta, monto, nota }],
  *   catalogoUrl: 'https://...' | null,
@@ -124,7 +127,7 @@ export async function agregarPaginaValores(doc, plantillaDoc, bebas, helv, _helv
   const altoExtra = datos.secciones.reduce((s, sec) => s + sec.filas.reduce((t, f) => t + extraFila(f), 0), 0)
   const altoEstimado = (datos.resumen ? 20 : 0)
     + (datos.explicacion ? 45 + partir(datos.explicacion, helv, 8.5, BW).length * 11 : datos.subtitulo ? 24 : 0)
-    + (datos.base ? 70 : 0) + datos.secciones.length * 38 + nFilas * 40 + altoExtra
+    + (datos.viaje ? altoViaje(datos.viaje, false) + 14 : 0) + datos.secciones.length * 38 + nFilas * 40 + altoExtra
     + (datos.equipaje?.length ? 98 : 0)
     + (datos.incluye?.length ? 32 + datos.incluye.reduce((s, t) => s + partir(String(t).toUpperCase(), bebas, 12.5, BW - 12).length, 0) * 13 : 0)
     + (datos.catalogoUrl ? 68 : 0) + (datos.notaAparte ? 22 : 12)
@@ -166,15 +169,30 @@ export async function agregarPaginaValores(doc, plantillaDoc, bebas, helv, _helv
     y -= 14
   }
 
-  // Base del viaje (combinada): vuelo + traslados
-  if (datos.base) {
-    const alto = compacta ? 48 : 56
-    const sube = compacta ? 3.5 : 0
+  // Combinada: cada vuelo con sus fechas y horarios y su valor al lado; debajo, los traslados
+  if (datos.viaje) {
+    const v = datos.viaje
+    const alto = altoViaje(v, compacta)
+    const paso = compacta ? 14 : 16
+    if (y - alto < PISO) await nuevaPagina(false)
     rect(BX0, y - alto, BW, alto, NAVY)
-    texto('LA BASE DEL VIAJE', BX0 + PAD, y - 17 + sube, 12, bebas, LIMA)
-    texto(String(datos.base.texto || '').toUpperCase(), BX0 + PAD, y - 36 + sube * 1.5, achicar(String(datos.base.texto || '').toUpperCase(), bebas, 13, BW * 0.55, 8), bebas, CREMA)
-    derecha(datos.base.monto, BX1 - PAD, y - 30 + sube, 28, bebas, CREMA)
-    if (datos.base.nota) derecha(String(datos.base.nota).toUpperCase(), BX1 - PAD, y - 46 + sube * 1.5, 11, bebas, CREMA)
+    let yy = y
+    v.vuelos.forEach((vuelo, k) => {
+      texto(v.vuelos.length > 1 ? `VUELO ${k + 1}` : 'AÉREOS', BX0 + PAD, yy - 17, 12, bebas, LIMA)
+      vuelo.lineas.forEach((l, r) => {
+        const t = l.toUpperCase()
+        texto(t, BX0 + PAD, yy - 17 - paso * (r + 1), achicar(t, bebas, 13, BW * 0.65, 8), bebas, CREMA)
+      })
+      if (vuelo.monto) {
+        derecha(vuelo.monto, BX1 - PAD, yy - 34, 24, bebas, CREMA)
+        if (v.nota) derecha(v.nota.toUpperCase(), BX1 - PAD, yy - 48, 11, bebas, CREMA)
+      }
+      yy -= altoVuelo(vuelo, compacta)
+    })
+    if (v.traslados) {
+      texto('TRASLADOS PRIVADOS', BX0 + PAD, yy - 17, 12, bebas, LIMA)
+      derecha(v.traslados, BX1 - PAD, yy - 19, 20, bebas, CREMA)
+    }
     y -= alto + (compacta ? 8 : 14)
   }
 
@@ -359,7 +377,6 @@ function armarIncluye({ tipo, vuelo, grupos, destinos }) {
     const valijas = n > 0 ? `, con ${n} valija${n > 1 ? 's' : ''} despachada${n > 1 ? 's' : ''}` : ''
     l.push(`Aéreos ${vuelo.origen_ciudad} - ${vuelo.destino_ciudad} - ${vuelo.origen_ciudad}${aero}${directo}${valijas}.`)
     const eq = [
-      Number(vuelo.equipaje?.articuloPersonal || 0) > 0 && '1 artículo personal',
       Number(vuelo.equipaje?.mochila || 0) > 0 && '1 mochila o bolso de mano',
       Number(vuelo.equipaje?.carryOn || 0) > 0 && '1 carry on',
     ].filter(Boolean)
@@ -404,18 +421,40 @@ function armarExplicacion({ tipo, grupos, pas, noches }) {
   }
   if (tipo === 'combinada') {
     const ds = grupos.map(g => g[0]?.destino).filter(Boolean)
-    return `Se elige un hospedaje de cada destino (${ds.join(' y ')}). Cada valor es solo el hospedaje: a la base del viaje, que incluye los aéreos y los traslados, se le suma una opción de cada etapa.`
+    return `Se elige un hospedaje de cada destino (${ds.join(' y ')}). Cada valor es solo el hospedaje: al valor de los aéreos y de los traslados se le suma una opción de cada etapa.`
   }
   return `Se elige una de las opciones de hospedaje. Cada valor es el total del paquete para los ${pas} pasajeros, con aéreos, traslados y las noches de hospedaje.`
 }
 
-export function armarDatosValores({ tipo, grupos, hospedajes, baseVueloTraslado, moneda, pasajeros, equipajeExtras, catalogoUrl, ida, vuelta, vuelo, destinos, familias }) {
+// Combinada: los vuelos con fechas, horarios y valor; los traslados son el resto de lo que se suma aparte
+// del hospedaje
+function armarViaje(vuelos, totalVueloTraslado, moneda, pas) {
+  const tramo = (nombre, fecha, desde, sale, hasta, llega) => {
+    const salida = [desde?.toUpperCase(), sale].filter(Boolean).join(' ')
+    const llegada = [hasta?.toUpperCase(), llega].filter(Boolean).join(' ')
+    const horario = [salida, llegada].filter(Boolean).join(' → ')
+    return [`${nombre} ${diaddmm(fecha)}`.trim(), horario].filter(Boolean).join(' · ')
+  }
+  const lista = vuelos.filter(v => v.origen_ciudad?.trim() || v.destino_ciudad?.trim()).map(v => ({
+    lineas: [
+      tramo('Ida', v.ida_fecha, v.origen_codigo || v.origen_ciudad, v.ida_sale, v.destino_codigo || v.destino_ciudad, v.ida_llega),
+      tramo('Vuelta', v.vuelta_fecha, v.destino_codigo || v.destino_ciudad, v.vuelta_sale, v.vuelta_llega_codigo || v.origen_codigo || v.origen_ciudad, v.vuelta_llega),
+    ],
+    monto: parseFloat(v.venta) > 0 ? textoMonto(moneda, v.venta) : '',
+  }))
+  const totalVuelos = vuelos.reduce((s, v) => s + (parseFloat(v.venta) || 0), 0)
+  const traslados = (totalVueloTraslado || 0) - totalVuelos
+  if (!totalVuelos && !(traslados > 0)) return null
+  return { vuelos: lista, traslados: traslados > 0 ? textoMonto(moneda, traslados) : '', nota: `Los ${pas} pasajeros` }
+}
+
+export function armarDatosValores({ tipo, grupos, hospedajes, baseVueloTraslado, moneda, pasajeros, equipajeExtras, catalogoUrl, ida, vuelta, vuelo, destinos, familias, vuelos }) {
   const pas = pasajeros || 0
   const lugar = (h) => h.habitaciones?.[0]?.nombre || h.habitacion_nombre || ''
   const noches = nochesEntre(ida, vuelta)
   const resumen = ida && vuelta ? `Resumen · ${rangoFechas(ida, vuelta)}${noches > 0 ? ` · ${noches} noches` : ''}` : ''
   let secciones
-  let base = null
+  let viaje = null
   let subtitulo
   let tablaGrupo = null
   let grupo = null
@@ -433,8 +472,8 @@ export function armarDatosValores({ tipo, grupos, hospedajes, baseVueloTraslado,
       })),
     }
   } else if (tipo === 'combinada') {
-    subtitulo = `Valores en ${NOMBRE_MONEDA[moneda] || moneda}, totales para los ${pas} pasajeros. A la base se le suma una opción de cada etapa.`
-    if (baseVueloTraslado > 0) base = { texto: 'Aéreos ida y vuelta, más todos los traslados', monto: textoMonto(moneda, baseVueloTraslado), nota: `Los ${pas} pasajeros` }
+    subtitulo = `Valores en ${NOMBRE_MONEDA[moneda] || moneda}, totales para los ${pas} pasajeros. A los aéreos y traslados se les suma una opción de cada etapa.`
+    viaje = armarViaje(vuelos || [], baseVueloTraslado, moneda, pas)
     secciones = grupos.map(g => {
       const f0 = g[0] || {}
       const fechas = f0.fecha_entrada && f0.fecha_salida ? ` · ${diaddmm(f0.fecha_entrada)} → ${diaddmm(f0.fecha_salida)}` : ''
@@ -499,5 +538,5 @@ export function armarDatosValores({ tipo, grupos, hospedajes, baseVueloTraslado,
   const notaAparte = hayOpcional || hayLimpieza
     ? `${hayOpcional && hayLimpieza ? 'El desayuno opcional y la limpieza, donde corresponda, se abonan' : hayOpcional ? 'El desayuno opcional, donde corresponda, se abona' : 'La limpieza, donde corresponda, se abona'} aparte directamente en el alojamiento.`
     : ''
-  return { resumen, subtitulo, explicacion, incluye, base, secciones, equipaje, catalogoUrl, grupo, tablaGrupo, notaAparte }
+  return { resumen, subtitulo, explicacion, incluye, viaje, secciones, equipaje, catalogoUrl, grupo, tablaGrupo, notaAparte }
 }

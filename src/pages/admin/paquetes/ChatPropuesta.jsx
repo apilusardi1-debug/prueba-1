@@ -3,12 +3,15 @@
 // No genera ningún PDF por su cuenta: le pasa los datos al formulario de GeneradorPropuesta, que
 // los vuelca en sus mismos campos y usa su misma función generar() (mismo PDF de siempre).
 import { useState, useEffect, useRef } from 'react'
-import { habitacionesApi, importarHospedajesDeLink, propietariosApi } from '../../../lib/supabase.js'
+import { habitacionesApi, importarHospedajesDeLink, propietariosApi, aliasHospedajesApi } from '../../../lib/supabase.js'
 
 const norm = s => String(s ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
 const digitos = s => String(s ?? '').replace(/\D/g, '')
 const formato = n => Number(n || 0).toLocaleString('es-AR')
 const SIMBOLO = { BRL: 'R$', USD: 'U$D', ARS: 'ARS$' }
+// Nombre leído en la hoja, como se guarda en la memoria (igual que en la función alias-hospedajes)
+const claveAlias = s => norm(s).replace(/[^a-z0-9]+/g, ' ').trim()
+const mismoPendiente = (a, b) => a.nombre === b.nombre && a.cola === b.cola
 
 const DATOS_VACIOS = {
   cliente: '', adultos: null, edades: [], bebes: [], ida: '', vuelta: '',
@@ -22,14 +25,17 @@ const DATOS_VACIOS = {
   pasajerosDelCrm: false, // los pasajeros salieron de lo que dijo en el chat: la cotización o la receta los pisan
   equipajeIncluido: null, // { valija23: n }: valijas despachadas que ya incluye el precio del vuelo
   familias: [], // grupo: { adultos, edades, bebes } por familia; cada hospedaje trae un valor por familia
+  sinResolver: [], // hospedajes de la receta que no se reconocieron: { nombre, cola }. Se reintentan al llegar un link de Niara
 }
 
 const INTRO = `Para armar la propuesta:
 
 1. Escribí el nombre del cliente (solo el nombre).
 2. Adjuntá la captura del vuelo.
-3. Adjuntá la foto de la receta.
-4. Pegá el link de la cotización de Niara (solo el link).
+3. Pegá el link de la cotización de Niara (solo el link).
+4. Adjuntá la foto de la receta.
+
+El link va antes que la foto: con esos hoteles leo mucho mejor los nombres escritos a mano.
 
 La receta se lee sola: pasajeros, hospedajes y precios. De Niara se toma la habitación de cada hospedaje, y las fotos y servicios salen del catálogo.
 
@@ -333,12 +339,15 @@ function descFamilia(f) {
   return partes.join(' y ')
 }
 
-async function procesar(texto, d0, cat, catalogo) {
+async function procesar(texto, d0, cat, catalogo, aprendidos = new Map()) {
   const d = structuredClone(d0)
   const ent = []
   const no = []
   const ambiguos = []
   const pendientes = [] // hospedajes de la receta que no se pudieron cargar solos
+  const recordados = [] // cargados porque antes se corrigió ese nombre
+  const reintentos = new Set() // líneas que se vuelven a probar porque llegó un link de Niara
+  d.sinResolver = d.sinResolver || []
   let tocoHosp = false
   let familiasNuevas = false
   const lineas = texto.split('\n').map(l => l.trim()).filter(Boolean)
@@ -455,6 +464,12 @@ async function procesar(texto, d0, cat, catalogo) {
       // hospedajes y los precios, y lo que no entienda lo resuelve con estos datos.
       tocoHosp = true
       for (const spec of d.hospedajes) await asignarHabitacion(d, spec, cat, ent)
+      for (const p of d.sinResolver) {
+        const linea = `Hospedaje: ${p.nombre}${p.cola ? ',' + p.cola : ''}`.trim()
+        reintentos.add(linea)
+        lineas.push(linea)
+      }
+      d.sinResolver = []
       for (const n of data.hospedajes) ent.push(`Niara: ${n.nombre}${n.habitacion_cotizada ? ` · ${n.habitacion_cotizada}` : ''}${n.noches ? ` · ${n.noches} noches` : ''}`)
       // La cotización también trae fechas, pasajeros y edades de los menores: se usan si todavía no los cargaste
       const p0 = data.hospedajes[0]
@@ -478,8 +493,12 @@ async function procesar(texto, d0, cat, catalogo) {
       // Apodos de la receta que se leen mal o son ambiguos: "Cupe" es el complejo Cupe Beach Living y la letra de
       // "Torres" suele leerse "Tomas"
       const nombreBusq = ALIAS_HOSPEDAJE[norm(nombre).trim()] || nombre
-      const lista = buscarPorNombre(catalogo, nombreBusq, h => h.destino || '')
+      let lista = buscarPorNombre(catalogo, nombreBusq, h => h.destino || '')
       if (!nombre.trim()) { no.push(l); continue }
+      // Si el catálogo no tiene ese nombre, se usa lo que se eligió otras veces para el mismo
+      const clave = claveAlias(nombre)
+      const recordado = !lista.length && catalogo.find(x => x.id === aprendidos.get(clave))
+      if (recordado) lista = [recordado]
       let elegido = lista.length === 1 ? lista[0] : null
       let deNiara = null
       // Con el dueño de la receta se encuentra el departamento exacto (y se resuelve "Cupe" o "Torres" sin preguntar)
@@ -515,6 +534,10 @@ async function procesar(texto, d0, cat, catalogo) {
         // Total que ve el cliente según la receta (el número entre paréntesis): sirve para comprobar la suma
         const totalReceta = (cola.match(/total\s+(\d+)/i) || [])[1] || ''
         const dueno = (cola.match(/dueno\s+([^,]+)/i) || [])[1]?.trim() || ''
+        // Un reintento no repite un hospedaje que ya se cargó a mano mientras tanto
+        const detalleL = (cola.match(/habitaci[oó]n\s+([^,]+)/i) || [])[1]?.trim() || ''
+        if (reintentos.has(l) && d.hospedajes.some(x => x.hDB.nombre === h.nombre && (x.dueno || '') === dueno && (x.detalle || '') === detalleL)) continue
+        if (recordado && h.id === recordado.id) recordados.push({ clave, leido: nombre.trim(), cola, hotel: h.nombre })
         // Combinada: a qué etapa (destino) pertenece, para sus fechas y noches
         const etapa = (cola.match(/etapa\s+([^,]+)/i) || [])[1]?.trim() || ''
         // Unidad o tipo de habitación que dice la receta (ej. "307"): se usa si Niara no la informa
@@ -549,6 +572,8 @@ async function procesar(texto, d0, cat, catalogo) {
         // El nombre es ambiguo ("Cupe" tiene varios): se muestran todos los que coinciden, no solo 3
         if (lista.length > 1) sugs = [...sugs, ...lista.filter(x => !sugs.includes(x))].slice(0, 6)
         if (candidatosDueno.length) sugs = [...candidatosDueno, ...sugs.filter(x => !candidatosDueno.includes(x))].slice(0, 6)
+        const sinCargar = { nombre: nombre.trim(), cola }
+        if (!d.sinResolver.some(x => mismoPendiente(x, sinCargar))) d.sinResolver.push(sinCargar)
         pendientes.push({
           nombre: nombre.trim(), destino: etapaP, venta: pv.venta, cola, varios: lista.length > 1,
           sugerencias: sugs.map(c => ({ nombre: c.nombre, linea: `Hospedaje: ${c.nombre}${cola ? ',' + cola : ''}` })),
@@ -573,6 +598,8 @@ async function procesar(texto, d0, cat, catalogo) {
           hab: { id: lista[0].id, nombre: lista[0].nombre, imagen: lista[0].imagen || '', video: lista[0].video || '', descripcion: lista[0].descripcion || '', amenities: lista[0].amenities || [] },
           cantidad: p.cantidad || 1, venta: p.venta || ultimo.venta, costo: p.costo || ultimo.costo, publico: p.publico,
         })
+        // Un precio escrito a mano en el chat reemplaza al total de la receta
+        if (p.venta) ultimo.totalReceta = ''
         // El precio del hospedaje pasa a la habitación elegida (así no se cuenta dos veces)
         if (!ultimo.habitaciones.slice(0, -1).length) { ultimo.venta = ''; ultimo.costo = '' }
         ent.push(`Habitación: ${lista[0].nombre}${p.cantidad > 1 ? ' x' + p.cantidad : ''}${p.venta ? `, vende ${formato(p.venta)}` : ''}`)
@@ -591,7 +618,7 @@ async function procesar(texto, d0, cat, catalogo) {
     ? d.hospedajes.filter(h => !h.habitaciones.length && h.hDB.id && (cat[h.hDB.id] || []).length > 1)
       .map(h => ({ hospedaje: h.hDB.nombre, motivo: h.motivoHab || '', sinNiara: !(d.niara || []).length, enNiara: [...new Set((d.niara || []).map(n => n.nombre))], opciones: cat[h.hDB.id].map(x => x.nombre) }))
     : []
-  return { datos: d, ent, no, ambiguos, pendientes, habPend }
+  return { datos: d, ent, no, ambiguos, pendientes, habPend, recordados }
 }
 
 function faltantes(d, hayVuelo) {
@@ -615,6 +642,15 @@ function avisosDe(d, fechasVuelo, vueloVenta) {
   if (d.moneda && d.monedaReceta && d.moneda !== d.monedaReceta) a.push(`Elegiste ${d.moneda === 'USD' ? 'dólares' : 'pesos'}, pero los precios de la receta parecen estar en ${d.monedaReceta === 'USD' ? 'dólares' : 'pesos'}. Revisalo antes de generar.`)
   if (!d.ida && !fechasVuelo) a.push('No cargaste las fechas (sirven para las noches y para el vuelo).')
   if (d.tipo === 'grupo' && !d.equipaje.length) a.push('No cargaste el equipaje opcional. Si va en la propuesta, escribí: Equipaje: carry on 170000, valija 240000')
+  // El precio que se muestra ya es el de la receta: esto avisa que alguna de las partes internas se leyó mal
+  const ajustados = d.hospedajes.filter(h => h.difReceta)
+  const difs = [...new Set(ajustados.map(h => h.difReceta))]
+  if (ajustados.length) {
+    const detalle = difs.length === 1
+      ? `${ajustados.length > 1 ? 'en todas esas opciones ' : ''}suman ${formato(Math.abs(difs[0]))} ${difs[0] > 0 ? 'menos' : 'más'}`
+      : 'no dan el total de cada opción'
+    a.push(`Uso el total de la receta en: ${ajustados.map(h => `${h.hDB.nombre} (${formato(h.totalReceta)})`).join(', ')}. El vuelo, el traslado y el hospedaje que leí por separado ${detalle}${!vueloVenta ? ' (no tengo el precio del vuelo)' : ''}: la diferencia quedó en el hospedaje, solo interno.`)
+  }
   d.hospedajes.forEach(h => {
     // Sin el dueño cargado, la habitación sale de Niara o del detalle y puede no ser la de la receta
     if (h.duenoSinCargar) a.push(`${h.hDB.nombre}: el dueño de la receta (${h.dueno}) no figura en la plataforma. Revisá que la habitación sea la correcta${h.habitaciones[0] ? ` (quedó ${h.habitaciones[0].hab.nombre})` : ''}.`)
@@ -624,6 +660,7 @@ function avisosDe(d, fechasVuelo, vueloVenta) {
     const conPrecio = porFamilia || (h.habitaciones.length ? h.habitaciones.every(r => r.venta) : !!h.venta)
     if (!porFamilia && h.totalReceta && conPrecio) {
       const suma = totalOpcion(d, h, vueloVenta)
+      // Solo queda distinto si no se pudo ajustar (ver conTotalDeReceta)
       if (suma !== parseInt(h.totalReceta, 10)) a.push(`${h.hDB.nombre}: la suma (${formato(suma)}) no coincide con el total de la receta (${formato(h.totalReceta)}). Revisá los números.`)
     }
     if (!conPrecio) a.push(`${h.hDB.nombre}: falta el precio${h.habitaciones.length ? ' de alguna habitación' : ''}. Escribilo con "vende 1200".`)
@@ -634,7 +671,8 @@ function avisosDe(d, fechasVuelo, vueloVenta) {
 // Orden de los hospedajes en la propuesta: de mayor a menor precio. En la combinada se mantiene el
 // orden de las etapas (primero Porto, después Maragogi) y dentro de cada etapa va de mayor a menor.
 function ordenarHospedajes(d) {
-  const precio = h => (h.valoresFamilia?.length ? h.valoresFamilia.reduce((s, x) => s + x, 0) : h.habitaciones.length
+  const porTotal = d.tipo !== 'combinada' && d.hospedajes.every(h => h.totalReceta || h.fijo)
+  const precio = h => (porTotal && !h.fijo ? parseInt(h.totalReceta, 10) : h.valoresFamilia?.length ? h.valoresFamilia.reduce((s, x) => s + x, 0) : h.habitaciones.length
     ? h.habitaciones.reduce((s, r) => s + parseInt(r.venta || 0, 10) * (r.cantidad || 1), 0)
     : parseInt(h.venta || 0, 10))
   const orden = h => {
@@ -654,7 +692,7 @@ const ventaDe = h => (h.habitaciones.length
   : parseInt(h.venta || 0, 10))
 
 function totalOpcion(d, h, vueloVenta) {
-  // Combinada: cada hospedaje muestra solo su propio valor (el vuelo y el traslado forman la base del viaje).
+  // Combinada: cada hospedaje muestra solo su propio valor (el vuelo y el traslado van aparte).
   // Combinada uni: cada opción suma vuelo + traslado + el hospedaje fijo del otro destino.
   const fijos = d.tipo === 'combinada_uni' && !h.fijo ? d.hospedajes.filter(x => x.fijo).reduce((s, x) => s + ventaDe(x), 0) : 0
   const base = d.tipo === 'combinada' ? 0 : (vueloVenta || 0) + (d.traslado ? parseInt(d.traslado.venta || 0, 10) : 0) + fijos
@@ -684,7 +722,7 @@ function PendienteCard({ p, hospedajesDB, onChip, sim }) {
     : []
   const elegir = nombre => {
     setEstado({ elegido: nombre })
-    onChip(`Hospedaje: ${nombre}${p.cola ? ',' + p.cola : ''}`, `Elegí: ${nombre}`)
+    onChip(`Hospedaje: ${nombre}${p.cola ? ',' + p.cola : ''}`, `Elegí: ${nombre}`, { resuelve: { nombre: p.nombre, cola: p.cola, varios: p.varios }, elegido: nombre })
   }
   if (estado?.despues) return <p className="text-xs text-gray-500 dark:text-zinc-400">{p.nombre}: se carga después.</p>
   if (estado?.elegido) return <p className="text-xs text-green-700 dark:text-green-400">{p.nombre}: cargado como {estado.elegido}.</p>
@@ -745,7 +783,19 @@ function HabitacionCard({ p, onChip }) {
   )
 }
 
-function Mensaje({ m, onChip, hospedajesDB }) {
+// Un hospedaje cargado por la memoria: se muestra qué decía la hoja y se puede deshacer
+function RecordadoFila({ r, onOlvidar }) {
+  const [olvidado, setOlvidado] = useState(false)
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <span className="min-w-0">En la hoja: {r.leido}. Cargué <strong>{r.hotel}</strong>, como la vez anterior.</span>
+      <button type="button" disabled={olvidado} onClick={() => { setOlvidado(true); onOlvidar(r) }}
+        className="rounded-lg border border-gray-300 dark:border-zinc-600 bg-white dark:bg-zinc-900 px-2.5 py-1 text-xs text-gray-800 dark:text-zinc-200 hover:border-gray-900 dark:hover:border-zinc-300 disabled:opacity-40">No es ese</button>
+    </div>
+  )
+}
+
+function Mensaje({ m, onChip, onOlvidar, hospedajesDB }) {
   if (m.rol === 'yo') {
     return <div className="self-end max-w-[88%] whitespace-pre-wrap break-words rounded-2xl bg-gray-900 dark:bg-zinc-100 text-white dark:text-zinc-900 px-3.5 py-2 text-sm">{m.texto}</div>
   }
@@ -785,6 +835,11 @@ function Mensaje({ m, onChip, hospedajesDB }) {
         <div><p className="font-semibold text-amber-700 dark:text-amber-400">{m.receta || m.pendientes?.length ? 'Avisos:' : 'No entendí:'}</p>{m.no.map((x, i) => <p key={i}>- {x}</p>)}
           {!m.receta && !m.pendientes?.length && <p className="text-xs text-gray-500 dark:text-zinc-400 mt-1">Usá el formato  Título: dato  (por ejemplo  Pasajeros: 2 adultos, 1 niño 6).</p>}</div>
       )}
+      {m.recordados?.length > 0 && (
+        <Bloque titulo="Recordados de antes">
+          {m.recordados.map((r, i) => <RecordadoFila key={i} r={r} onOlvidar={onOlvidar} />)}
+        </Bloque>
+      )}
       {m.habPend?.length > 0 && (
         <Bloque titulo={`Elegir habitación (${m.habPend.length})`}>
           <div className="space-y-2">
@@ -800,6 +855,8 @@ function Mensaje({ m, onChip, hospedajesDB }) {
         </Bloque>
       )}
       {m.avisos?.length > 0 && <div>{m.avisos.map((x, i) => <p key={i} className="text-amber-700 dark:text-amber-400">{x}</p>)}</div>}
+      {m.nota && <p className="text-green-700 dark:text-green-400">{m.nota}</p>}
+      {m.pista && <p className="text-amber-700 dark:text-amber-400">{m.pista}</p>}
       {m.pregunta && <p>{m.pregunta}</p>}
       {m.chips?.length > 0 && (
         <div className="flex flex-wrap gap-1.5 pt-1">
@@ -811,6 +868,33 @@ function Mensaje({ m, onChip, hospedajesDB }) {
       )}
     </div>
   )
+}
+
+// El precio que ve el cliente es SIEMPRE el total de la receta (el número entre paréntesis). El PDF lo arma
+// sumando vuelo + traslado + hospedaje: si lo leído por separado no da ese total, la diferencia se pone en el
+// hospedaje (valor privado). Devuelve una copia: lo leído queda como está, así se recalcula si cambia el vuelo.
+function conTotalDeReceta(d, vueloVenta) {
+  if (d.tipo !== 'simple' && d.tipo !== 'combinada_uni') return d
+  return {
+    ...d,
+    hospedajes: d.hospedajes.map(h => {
+      const total = parseInt(h.totalReceta || 0, 10)
+      if (!total || h.fijo) return h
+      const dif = total - totalOpcion(d, h, vueloVenta)
+      if (!dif) return h
+      if (!h.habitaciones.length) {
+        const venta = parseInt(h.venta || 0, 10) + dif
+        return venta > 0 ? { ...h, venta: String(venta), difReceta: dif } : h
+      }
+      // Va a una sola habitación; si son varias iguales, la diferencia se tiene que poder repartir exacta
+      const i = h.habitaciones.findIndex(x => dif % (x.cantidad || 1) === 0 && parseInt(x.venta || 0, 10) + dif / (x.cantidad || 1) > 0)
+      if (i < 0) return h
+      return {
+        ...h, difReceta: dif,
+        habitaciones: h.habitaciones.map((x, j) => (j === i ? { ...x, venta: String(parseInt(x.venta || 0, 10) + dif / (x.cantidad || 1)) } : x)),
+      }
+    }),
+  }
 }
 
 // Resumen ordenado de lo que quedó cargado después de leer una receta: título, datos del viaje y
@@ -831,10 +915,15 @@ function armarResumenReceta(d, sim, vuelo) {
   datos.push(['Moneda', d.moneda === 'USD' ? 'Dólares' : d.moneda === 'BRL' ? 'Reales' : d.moneda === 'ARS' ? 'Pesos argentinos' : 'Falta elegir'])
   const v = d.vuelo ? parseInt(d.vuelo.venta || 0, 10) : 0
   const t = d.traslado ? parseInt(d.traslado.venta || 0, 10) : 0
-  if (d.tipo === 'combinada' && (v || t)) datos.push(['Vuelo y traslados', `${sim} ${formato(v)} + ${sim} ${formato(t)} · base ${sim} ${formato(v + t)}`])
+  if (d.tipo === 'combinada' && (v || t)) datos.push(['Vuelo y traslados', `${sim} ${formato(v)} + ${sim} ${formato(t)}`])
   else if (v || t) datos.push(['Vuelo y traslado', 'incluidos en el total de cada opción'])
   if (d.equipaje.length) datos.push(['Equipaje opcional', d.equipaje.map(e => `${e.tipo === 'carryOn' ? 'Carry on' : 'Valija 23 kg'} ${sim} ${formato(e.precio)}`).join(' · ')])
-  if (d.equipajeIncluido) datos.push(['Equipaje incluido', [d.equipajeIncluido.carryOn && 'carry on', d.equipajeIncluido.valija23 && `${d.equipajeIncluido.valija23} valija despachada de 23 kg`].filter(Boolean).join(' y ')])
+  if (d.equipajeIncluido) {
+    // Mismas cantidades que van al PDF: por pasajero (ver aplicarDatosChat)
+    const pax = (d.adultos || 0) + d.edades.length
+    const valijas = d.equipajeIncluido.valija23 ? Math.max(d.equipajeIncluido.valija23, pax) : 0
+    datos.push(['Equipaje incluido', [d.equipajeIncluido.carryOn && `${pax || 1} carry on`, valijas && `${valijas} ${valijas > 1 ? 'valijas despachadas' : 'valija despachada'} de 23 kg`].filter(Boolean).join(' y ')])
+  }
   const destinos = d.etapas.map(e => e.destino)
   return {
     titulo: d.tipo === 'grupo' ? `Leí la receta: grupo de ${d.familias.length} familias` : d.tipo === 'combinada_uni' ? `Leí la receta: combinada uni${destinos.length ? ', ' + destinos.join(' y ') : ''}` : d.tipo === 'combinada' ? `Leí la receta: combinada${destinos.length ? ', ' + destinos.join(' y ') : ''}` : 'Leí la receta: propuesta simple',
@@ -851,7 +940,7 @@ function armarResumenReceta(d, sim, vuelo) {
 // SIMPLE: cada hospedaje trae tres valores: el COSTO en reales (interno, queda guardado para
 // finanzas y nunca se muestra), el precio de venta del hospedaje solo en pesos (privado) y el
 // TOTAL entre paréntesis (lo que ve el cliente). El total del PDF se arma sumando vuelo + traslado
-// + hospedaje, y el chat avisa si esa suma no da el total de la receta.
+// + hospedaje; si esa suma no da el total de la receta, manda la receta (ver conTotalDeReceta).
 // COMBINADA: dos etapas (un destino cada una). Cada hospedaje trae su COSTO en reales (interno) y
 // su precio de venta en dólares, que es el que se muestra (solo hospedaje); el vuelo, el traslado
 // y el equipaje opcional van aparte, con sus precios públicos.
@@ -926,25 +1015,32 @@ function lineasDeReceta(r, d) {
 
 export default function ChatPropuesta({ hospedajesDB, vinculo, onQuitarVinculo, vuelo, leyendoVuelo, errorVuelo, onLeerVuelo, onLeerReceta, onGenerar, onPasarAlFormulario, generando, error, exito }) {
   const [msgs, setMsgs] = useState([])
-  const [datos, setDatos] = useState(() => datosIniciales(vinculo))
+  const [datosLeidos, setDatos] = useState(() => datosIniciales(vinculo))
   const [texto, setTexto] = useState('')
   const [pensando, setPensando] = useState(false)
   const [sug, setSug] = useState({ lista: [], idx: 0 })
-  const datosRef = useRef(datos)
+  const datosRef = useRef(datosLeidos)
   const catRef = useRef({})
   const taRef = useRef(null)
   const finRef = useRef(null)
   const archivoRef = useRef(null)
   const recetaRef = useRef(null)
+  const aprendidosRef = useRef(new Map()) // nombre leído -> id del hospedaje
   const [leyendoReceta, setLeyendoReceta] = useState(false)
   const leyendoPrevio = useRef(false)
 
   const hayVuelo = !!(vuelo?.origen_ciudad || vuelo?.destino_ciudad)
+  const vueloVenta = datosLeidos.vuelo ? parseInt(datosLeidos.vuelo.venta || 0, 10) : (parseFloat(vuelo?.venta) || 0)
+  const datos = conTotalDeReceta(datosLeidos, vueloVenta)
   const sim = SIMBOLO[datos.moneda] || ''
   const faltan = faltantes(datos, hayVuelo)
-  const vueloVenta = datos.vuelo ? parseInt(datos.vuelo.venta || 0, 10) : (parseFloat(vuelo?.venta) || 0)
 
   useEffect(() => { setMsgs(mensajesIniciales(vinculo)) }, [])
+  useEffect(() => {
+    aliasHospedajesApi.listar().then(r => {
+      for (const a of r?.alias || []) aprendidosRef.current.set(a.clave, a.hospedaje_id)
+    }).catch(() => {}) // sin memoria el chat funciona igual
+  }, [])
   useEffect(() => { finRef.current?.scrollIntoView({ block: 'end' }) }, [msgs, pensando])
 
   // Al terminar de leer la captura del vuelo, el chat avisa qué leyó
@@ -1003,30 +1099,54 @@ export default function ChatPropuesta({ hospedajesDB, vinculo, onQuitarVinculo, 
   async function enviar(t, mostrar, opc) {
     const contenido = (t ?? texto).trim()
     if (!contenido || pensando) return
+    const resuelve = opc?.resuelve
+    // Una tarjeta vieja de "por resolver" no vuelve a cargar lo que ya se cargó
+    if (resuelve && !(datosRef.current.sinResolver || []).some(x => mismoPendiente(x, resuelve))) {
+      setMsgs(m => [...m, { rol: 'bot', texto: `${resuelve.nombre} ya no está pendiente: no lo cargué de nuevo.` }])
+      return
+    }
     setMsgs(m => [...m, { rol: 'yo', texto: mostrar ?? contenido }])
     setTexto('')
     setSug({ lista: [], idx: 0 })
     setPensando(true)
     try {
-      const r = await procesar(contenido, datosRef.current, catRef.current, hospedajesDB || [])
+      const r = await procesar(contenido, datosRef.current, catRef.current, hospedajesDB || [], aprendidosRef.current)
+      let nota = ''
+      if (resuelve) {
+        const cargado = r.datos.hospedajes.find(h => h.hDB.nombre === opc.elegido && h.hDB.id)
+        if (cargado) {
+          r.datos.sinResolver = r.datos.sinResolver.filter(x => !mismoPendiente(x, resuelve))
+          // Un nombre que vale para varios hoteles ("Cupe") no se recuerda: cambia de una receta a otra
+          if (!resuelve.varios) {
+            const g = await aliasHospedajesApi.guardar(resuelve.nombre, cargado.hDB.id).catch(() => null)
+            if (g?.ok) {
+              aprendidosRef.current.set(g.clave, cargado.hDB.id)
+              nota = `Lo voy a recordar: cuando la hoja diga "${resuelve.nombre}", cargo ${cargado.hDB.nombre}.`
+            } else nota = 'Lo cargué, pero no pude guardarlo para la próxima vez.'
+          }
+        }
+      }
       datosRef.current = r.datos
       setDatos(r.datos)
+      const vueloR = r.datos.vuelo ? parseInt(r.datos.vuelo.venta || 0, 10) : (parseFloat(vuelo?.venta) || 0)
+      const datosR = conTotalDeReceta(r.datos, vueloR)
       const simR = SIMBOLO[r.datos.moneda] || ''
-      const msg = { rol: 'bot', ent: r.ent, no: r.no, pendientes: r.pendientes, habPend: r.habPend, sim: simR }
-      if (opc?.receta) msg.receta = armarResumenReceta(r.datos, simR, vuelo)
+      const msg = { rol: 'bot', ent: r.ent, no: r.no, pendientes: r.pendientes, habPend: r.habPend, recordados: r.recordados, nota, sim: simR }
+      if (r.pendientes.length && !r.datos.niara?.length) msg.pista = 'Pegá el link de Niara y vuelvo a buscar los que faltan.'
+      if (opc?.receta) msg.receta = armarResumenReceta(datosR, simR, vuelo)
       if (r.ambiguos.length) {
         msg.pregunta = 'Encontré varias opciones, ¿cuál?'
         msg.chips = r.ambiguos[0].opciones.map(n => ({ texto: n, linea: r.ambiguos[0].armar(n) }))
       } else if (!r.datos.moneda) {
         Object.assign(msg, PREGUNTA_MONEDA)
       } else {
-        const ult = r.datos.hospedajes[r.datos.hospedajes.length - 1]
+        const ult = datosR.hospedajes[datosR.hospedajes.length - 1]
         const habs = ult ? (catRef.current[ult.hDB.id] || []) : []
         if (ult && !ult.habitaciones.length && !ult.venta && !ult.valoresFamilia && habs.length) {
           msg.pregunta = `¿Qué habitación de ${ult.hDB.nombre}? (o escribí el precio del hospedaje: Hospedaje: ${ult.hDB.nombre}, vende 1200)`
           msg.chips = habs.slice(0, 8).map(h => ({ texto: h.nombre, linea: `Habitación: ${h.nombre}` }))
         } else {
-          msg.avisos = avisosDe(r.datos, !!(vuelo?.ida_fecha && vuelo?.vuelta_fecha), r.datos.vuelo ? parseInt(r.datos.vuelo.venta || 0, 10) : (parseFloat(vuelo?.venta) || 0))
+          msg.avisos = avisosDe(datosR, !!(vuelo?.ida_fecha && vuelo?.vuelta_fecha), vueloR)
           const f = faltantes(r.datos, hayVuelo)
           msg.pregunta = f.length ? `Falta: ${f.join(', ')}.` : 'Los datos obligatorios están completos. Revisá el panel y tocá "Generar PDF".'
         }
@@ -1046,6 +1166,19 @@ export default function ChatPropuesta({ hospedajesDB, vinculo, onQuitarVinculo, 
     else if (abierta && (e.key === 'Enter' || e.key === 'Tab')) { e.preventDefault(); elegirSug(sug.idx) }
     else if (e.key === 'Escape') setSug({ lista: [], idx: 0 })
     else if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); enviar() }
+  }
+
+  // "No es ese": se borra de la memoria, se saca el hospedaje y queda de nuevo por resolver
+  async function olvidar(rec) {
+    if (pensando) return
+    const g = await aliasHospedajesApi.olvidar(rec.leido).catch(() => null)
+    aprendidosRef.current.delete(rec.clave)
+    const d = datosRef.current
+    const i = d.hospedajes.findIndex(h => h.hDB.nombre === rec.hotel)
+    if (i >= 0) datosRef.current = { ...d, hospedajes: d.hospedajes.filter((_, j) => j !== i) }
+    setDatos(datosRef.current)
+    if (!g?.ok) setMsgs(m => [...m, { rol: 'bot', texto: 'No pude borrarlo de la memoria: puede volver a aparecer en otra propuesta.' }])
+    await enviar(`Hospedaje: ${rec.leido}${rec.cola ? ',' + rec.cola : ''}`, `No es ${rec.hotel}`)
   }
 
   function reiniciar() {
@@ -1080,6 +1213,7 @@ export default function ChatPropuesta({ hospedajesDB, vinculo, onQuitarVinculo, 
       datosRef.current = { ...datosRef.current, hospedajes: datosRef.current.hospedajes.filter(h => !h.desdeNiara) }
       setDatos(datosRef.current)
     }
+    datosRef.current = { ...datosRef.current, sinResolver: [] }
     setMsgs(m => [...m, { rol: 'yo', texto: '[Receta adjunta]' }, { rol: 'bot', texto: 'Leyendo la receta...' }])
     const { receta, error } = await onLeerReceta(f, (datosRef.current.niara || []).map(n => n.nombre), await duenosParaLector(hospedajesDB || []))
     setLeyendoReceta(false)
@@ -1119,7 +1253,7 @@ export default function ChatPropuesta({ hospedajesDB, vinculo, onQuitarVinculo, 
           </div>
         )}
         <div className="flex-1 min-h-0 overflow-y-auto p-4 flex flex-col gap-2.5">
-          {msgs.map((m, i) => <Mensaje key={i} m={m} onChip={(l, mostrar) => enviar(l, mostrar)} hospedajesDB={hospedajesDB} />)}
+          {msgs.map((m, i) => <Mensaje key={i} m={m} onChip={(l, mostrar, opc) => enviar(l, mostrar, opc)} onOlvidar={olvidar} hospedajesDB={hospedajesDB} />)}
           {pensando && <div className="self-start text-xs text-gray-400 dark:text-zinc-500">Leyendo...</div>}
           <div ref={finRef} />
         </div>
@@ -1191,11 +1325,11 @@ export default function ChatPropuesta({ hospedajesDB, vinculo, onQuitarVinculo, 
         {exito && <p className="mt-3 text-sm text-green-700 dark:text-green-400">Propuesta generada y guardada.</p>}
         <div className="mt-4 flex flex-col sm:flex-row gap-2">
           <button type="button" disabled={faltan.length > 0 || generando}
-            onClick={() => onGenerar(datosRef.current)}
+            onClick={() => onGenerar(datos)}
             className="flex-1 bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold px-4 py-3 rounded-xl disabled:opacity-40">
             {generando ? 'Generando PDF...' : 'Generar y descargar PDF'}
           </button>
-          <button type="button" disabled={generando} onClick={() => onPasarAlFormulario(datosRef.current)}
+          <button type="button" disabled={generando} onClick={() => onPasarAlFormulario(datos)}
             className="border border-gray-200 dark:border-zinc-700 text-gray-700 dark:text-zinc-300 text-sm font-semibold px-4 py-3 rounded-xl hover:border-gray-400 dark:hover:border-zinc-500 disabled:opacity-40">
             Pasar al formulario
           </button>

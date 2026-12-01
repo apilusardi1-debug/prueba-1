@@ -178,7 +178,6 @@ export function dibujarCajaTramo(page, bebas, { x, yTop, ancho, esc = 1, codigoS
 }
 
 export const EQUIPAJE_LABELS = {
-  articuloPersonal: 'ARTÍCULO PERSONAL',
   mochila: 'MOCHILA DE MANO',
   carryOn: 'CARRY ON 10 KG',
   valija23: 'VALIJA 23 KG',
@@ -194,7 +193,9 @@ export const EQUIPAJE_LABELS = {
 // opcional), cada uno con su propio precio en ARS o USD. Se usa en ambos
 // PDF (propuesta y cierre) — compartido para no repetir la lógica.
 export function textoEquipajeSeleccionado(equipaje) {
-  const incluidos = ['articuloPersonal', 'mochila', 'carryOn', 'valija23']
+  // El "artículo personal" no va en ninguna propuesta (pedido del 1/12/2026): las guardadas que lo
+  // traigan tampoco lo muestran.
+  const incluidos = ['mochila', 'carryOn', 'valija23']
     .filter(k => (equipaje?.[k] || 0) > 0)
     .map(k => `${equipaje[k]} ${EQUIPAJE_LABELS[k]}`)
 
@@ -354,7 +355,7 @@ async function dibujarPaginaAereos(doc, page, bebas, { clienteNombre, cantidadAd
   // vez de tapar franja por franja tapamos TODA la zona dinamica de una sola vez
   // y volvemos a dibujar todo — incluidos los iconos, que en la referencia estan
   // fijos en sus posiciones viejas y quedarian mal ubicados si no se reubican.
-  const equipajeSeleccionado = ['articuloPersonal', 'mochila', 'carryOn', 'valija23', 'extra']
+  const equipajeSeleccionado = ['mochila', 'carryOn', 'valija23', 'extra']
     .filter(k => (vuelo.equipaje?.[k] || 0) > 0)
     .map(k => {
       const cantidad = vuelo.equipaje?.[k] || 0
@@ -834,7 +835,7 @@ function dibujarVueloCompacto(page, bebas, slot, vuelo, numero, moneda, iconos =
   page.drawLine({ start: { x: 30, y: slot.bottom + 8 }, end: { x: 565, y: slot.bottom + 8 }, thickness: 0.5, color: rgb(0.85, 0.83, 0.78) })
 }
 
-async function dibujarPaginaAereosGrupo(page, bebas, doc, { clienteNombre, cantidadAdultos, cantidadMenores, edadesMenores, grupo, destinos, moneda, base = null }) {
+async function dibujarPaginaAereosGrupo(page, bebas, doc, { clienteNombre, cantidadAdultos, cantidadMenores, edadesMenores, grupo, destinos, moneda }) {
   function escribir(texto, x, y, size, color) {
     page.drawText(texto, { x, y, size, font: bebas, color })
   }
@@ -849,10 +850,6 @@ async function dibujarPaginaAereosGrupo(page, bebas, doc, { clienteNombre, canti
   // tarjeta con borde redondeado + ícono (el mismo auto vectorial que ya usa
   // "Traslados incluidos" por vuelo), alto variable según cuántos tramos haya.
   const destinosValidos = (destinos || []).filter(d => d.salida?.trim() || d.destino?.trim())
-  // Combinada con base del viaje: un solo cuadro de traslados (los tramos) y un solo valor (aéreos + traslados).
-  // No se muestran aparte el precio del vuelo ni el cuadro de traslados de cada vuelo, que repetían la información.
-  const conBase = !!(base && destinosValidos.length)
-  const vuelosDibujo = conBase ? grupo.map(v => ({ ...v, venta_publica: false, traslado_ida: false, traslado_vuelta: false })) : grupo
   const TIT_TRASLADOS_SIZE = 15
   const LINEA_TRASLADOS_SIZE = 11.5
   const GAP_LINEA_TRASLADOS = 15
@@ -962,7 +959,7 @@ async function dibujarPaginaAereosGrupo(page, bebas, doc, { clienteNombre, canti
 
   const totalEnHoja = Math.min(grupo.length, FILAS_VUELO)
   for (let i = 0; i < totalEnHoja; i++) {
-    dibujarVueloCompacto(page, bebas, crearSlotVuelo(i, totalEnHoja, zonaBottomEfectivo), vuelosDibujo[i], i + 1, moneda, iconos)
+    dibujarVueloCompacto(page, bebas, crearSlotVuelo(i, totalEnHoja, zonaBottomEfectivo), grupo[i], i + 1, moneda, iconos)
   }
 
   // Lista de transfers, en la franja reservada arriba del banner.
@@ -978,18 +975,7 @@ async function dibujarPaginaAereosGrupo(page, bebas, doc, { clienteNombre, canti
     const textoX = iconoX + iconoLado + 14
     let yLinea = yTop - PAD_TRASLADOS_TOP - TIT_TRASLADOS_SIZE * 0.78
     // Combinada uni: los traslados ya están dentro del valor de cada opción, no llevan precio propio
-    const trasladosIncluidos = conBase || destinosValidos.some(d => d.incluido)
-    if (conBase) {
-      const ancho = 170
-      const alto = altoTarjetaTraslados - 16
-      const x = COL_IZQ_X + boxAncho - ancho - 8
-      page.drawSvgPath(pathRectRedondeado(ancho, alto, 6), { x, y: yTop - 8, color: NAVY_BG })
-      const centro = (t, yy, size) => escribir(t, x + (ancho - bebas.widthOfTextAtSize(t, size)) / 2, yy, size, CREMA_TXT)
-      const medio = yTop - 8 - alto / 2
-      centro('LA BASE DEL VIAJE', medio + 20, 12)
-      centro(`${moneda || 'ARS'}$ ${formatearNumero(base.monto)}`, medio - 9, 26)
-      centro(`AÉREOS + TRASLADOS${base.pasajeros ? ` · LOS ${base.pasajeros} PASAJEROS` : ''}`, medio - 25, 9.5)
-    }
+    const trasladosIncluidos = destinosValidos.some(d => d.incluido)
     const textoTitTraslados = trasladosIncluidos ? 'TRASLADOS PRIVADOS INCLUIDOS:' : 'TRASLADOS PRIVADOS:'
     escribir(textoTitTraslados, textoX, yLinea, TIT_TRASLADOS_SIZE, NAVY_TXT)
     // Precio: suma de "Valor de venta" de todos los tramos (Destinos), no uno
@@ -1022,7 +1008,7 @@ async function dibujarPaginaAereosGrupo(page, bebas, doc, { clienteNombre, canti
 
 // Primer grupo (hasta 4 vuelos) de una propuesta con 2 o mas vuelos: arma el
 // documento entero, igual que generarPaginaAereosPDF pero con la grilla.
-export async function generarPaginaAereosGrupoPDF({ clienteNombre, cantidadAdultos, cantidadMenores, edadesMenores, vuelos, destinos, moneda, base }) {
+export async function generarPaginaAereosGrupoPDF({ clienteNombre, cantidadAdultos, cantidadMenores, edadesMenores, vuelos, destinos, moneda }) {
   const plantillaBytes = await fetch('/plantilla-aereos.pdf').then(r => r.arrayBuffer())
   const doc = await PDFDocument.load(plantillaBytes)
   doc.registerFontkit(fontkit)
@@ -1035,7 +1021,7 @@ export async function generarPaginaAereosGrupoPDF({ clienteNombre, cantidadAdult
   // Los transfers (destinos) son un dato de la propuesta entera, no de esta
   // hoja en particular — van solo en la primera (esta), no se repiten si hay
   // mas de 4 vuelos y se agregan paginas siguientes con agregarPaginaAereosGrupo.
-  await dibujarPaginaAereosGrupo(page, bebas, doc, { clienteNombre, cantidadAdultos, cantidadMenores, edadesMenores, grupo: vuelos.slice(0, FILAS_VUELO), destinos, moneda, base })
+  await dibujarPaginaAereosGrupo(page, bebas, doc, { clienteNombre, cantidadAdultos, cantidadMenores, edadesMenores, grupo: vuelos.slice(0, FILAS_VUELO), destinos, moneda })
 
   return { doc, bebas }
 }

@@ -26,7 +26,7 @@ const VUELO_VACIO = {
   // (ej. una 2da valija) — una lista en vez de un solo tipo, para poder
   // combinar varios (ej. 1 carry on extra + 1 valija 23kg extra) a la vez,
   // cada uno con su propio precio.
-  equipaje: { articuloPersonal: 1, mochila: 1, carryOn: 1, valija23: 0, extras: [] },
+  equipaje: { mochila: 1, carryOn: 1, valija23: 0, extras: [] },
   traslado_ida: true, traslado_vuelta: true, traslado_activo: true,
   // Valor neto (lo que cuesta) y de venta (lo que se le cobra al cliente) del
   // vuelo — "venta_publica" decide si ese valor de venta se le muestra al
@@ -39,7 +39,6 @@ const VUELO_VACIO = {
 }
 
 const EQUIPAJE_OPCIONES = [
-  { clave: 'articuloPersonal', label: 'Artículo personal' },
   { clave: 'mochila', label: 'Mochila de mano' },
   { clave: 'carryOn', label: 'Carry on 10 kg' },
   { clave: 'valija23', label: 'Valija 23 kg' },
@@ -57,7 +56,7 @@ function descripcionFamilia(f) {
 }
 // "307" suelto no se entiende en la propuesta: se escribe "Departamento 307"
 const nombreUnidad = n => (/^\s*\d{1,4}\s*$/.test(String(n || '')) ? `Departamento ${String(n).trim()}` : n)
-const EQUIPAJE_POR_PASAJERO = ['articuloPersonal', 'mochila', 'carryOn']
+const EQUIPAJE_POR_PASAJERO = ['mochila', 'carryOn']
 
 const SERVICIOS_HOSPEDAJE = ['Desayuno', 'Desayuno opcional', 'Media Pensión', 'Pensión Completa', 'Servicio de Limpieza']
 
@@ -656,9 +655,16 @@ export default function GeneradorPropuesta() {
         next.costo_neto = soloDigitos(d.vuelo.costo)
         next.venta_publica = d.vuelo.publico
       }
-      // Con el chat, el carry on no se agrega solo: lo incluido es lo que dice la receta (valija despachada) + artículo personal y mochila
-      next.equipaje = { ...(next.equipaje || v.equipaje), carryOn: d.equipajeIncluido?.carryOn ? 1 : 0 }
-      if (d.equipajeIncluido?.valija23) next.equipaje = { ...(next.equipaje || v.equipaje), valija23: d.equipajeIncluido.valija23 }
+      // Con el chat, el carry on no se agrega solo: lo incluido es lo que dice la receta (valija despachada) + mochila.
+      // La cantidad es siempre por pasajero. Se carga acá porque al generar desde el chat el completado automático
+      // por cantidad de pasajeros llega tarde. "c/1 despachada" es una por pasajero; un número mayor se respeta.
+      const pasajeros = adultos + menores
+      next.equipaje = {
+        ...v.equipaje,
+        ...(pasajeros ? { mochila: pasajeros } : {}),
+        carryOn: d.equipajeIncluido?.carryOn ? (pasajeros || 1) : 0,
+        ...(d.equipajeIncluido?.valija23 ? { valija23: Math.max(d.equipajeIncluido.valija23, pasajeros) } : {}),
+      }
       if (d.equipaje?.length) {
         next.equipaje = { ...next.equipaje, extras: d.equipaje.map(e => ({ tipo: e.tipo, cantidad: 1, precio: soloDigitos(e.precio), moneda, publica: true })) }
       }
@@ -1065,7 +1071,7 @@ export default function GeneradorPropuesta() {
     setHospedajes(prev => prev.map(h => ({ ...h, noches: String(noches) })))
   }, [vuelos[0]?.ida_fecha, vuelos[0]?.vuelta_fecha])
 
-  // Artículo personal, mochila de mano y carry on van 1 por pasajero — mismo
+  // Mochila de mano y carry on van 1 por pasajero — mismo
   // criterio que "personas" de hospedaje: se completan solos con el total de
   // Cliente (adultos + menores), no se cargan a mano en cada vuelo.
   useEffect(() => {
@@ -1265,14 +1271,16 @@ export default function GeneradorPropuesta() {
       // Con un solo vuelo, crearSlotVuelo le da toda la hoja (escala hasta
       // 2x), asi que no queda mas chico que la pagina completa de antes.
       let doc
-      const primerGrupo = await generarPaginaAereosGrupoPDF({ clienteNombre: cliente.nombre, cantidadAdultos, cantidadMenores, edadesMenores: edadesMenoresTexto, vuelos: vuelosParaPdf, destinos: destinosParaPdf, moneda: monedaPdf,
-        base: tipoPropuesta === 'combinada' && baseVueloTraslado > 0 ? { monto: baseVueloTraslado, pasajeros: (parseInt(cantidadAdultos) || 0) + (parseInt(cantidadMenores) || 0) } : null })
+      // Combinada: el valor de cada vuelo va siempre al lado de sus fechas y horarios (y el de los traslados
+      // en su cuadro); ya no se muestra la suma de los dos como "la base del viaje".
+      const vuelosAereos = tipoPropuesta === 'combinada' ? vuelosParaPdf.map(v => ({ ...v, venta_publica: true })) : vuelosParaPdf
+      const primerGrupo = await generarPaginaAereosGrupoPDF({ clienteNombre: cliente.nombre, cantidadAdultos, cantidadMenores, edadesMenores: edadesMenoresTexto, vuelos: vuelosAereos, destinos: destinosParaPdf, moneda: monedaPdf })
       doc = primerGrupo.doc
       if (vuelosParaPdf.length > 4) {
         const plantillaAereosBytes = await fetch('/plantilla-aereos.pdf').then(r => r.arrayBuffer())
         const plantillaAereosDoc = await PDFDocument.load(plantillaAereosBytes)
         for (let i = 4; i < vuelosParaPdf.length; i += 4) {
-          await agregarPaginaAereosGrupo(doc, plantillaAereosDoc, primerGrupo.bebas, { clienteNombre: cliente.nombre, cantidadAdultos, cantidadMenores, edadesMenores: edadesMenoresTexto, vuelos: vuelosParaPdf.slice(i, i + 4), moneda: monedaPdf })
+          await agregarPaginaAereosGrupo(doc, plantillaAereosDoc, primerGrupo.bebas, { clienteNombre: cliente.nombre, cantidadAdultos, cantidadMenores, edadesMenores: edadesMenoresTexto, vuelos: vuelosAereos.slice(i, i + 4), moneda: monedaPdf })
         }
       }
 
@@ -1341,7 +1349,7 @@ export default function GeneradorPropuesta() {
         }
       }
 
-      // Última página: todos los valores juntos (base del viaje, hospedajes por destino, equipaje opcional y
+      // Última página: todos los valores juntos (aéreos y traslados, hospedajes por destino, equipaje opcional y
       // catálogo de paseos). Solo lleva lo público.
       if (hospedajesParaPdf.length) {
         const plantillaValDoc = await PDFDocument.load(await fetch('/plantilla-aereos.pdf').then(r => r.arrayBuffer()))
@@ -1358,6 +1366,7 @@ export default function GeneradorPropuesta() {
           pasajeros: (parseInt(cantidadAdultos) || 0) + (parseInt(cantidadMenores) || 0),
           equipajeExtras: vuelosConDatos[0]?.equipaje?.extras,
           vuelo: vuelosConDatos[0],
+          vuelos: vuelosConDatos,
           destinos: destinosParaPdf,
           familias: tipoPropuesta === 'grupo' ? familiasGrupo.map(descripcionFamilia) : null,
           ida: vuelosConDatos[0]?.ida_fecha,

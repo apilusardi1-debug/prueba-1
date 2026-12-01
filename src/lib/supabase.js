@@ -697,6 +697,20 @@ export async function extraerReceta(imagenBase64, mediaType, nombres = [], cotiz
   return { data: { error: 'El lector de imágenes está saturado en este momento — esperá unos segundos y probá de nuevo.', rateLimited: true }, error }
 }
 
+// ── Nombres de hospedajes aprendidos por el chat de propuestas ─────────────────
+// "En la hoja dice X" -> hospedaje del catálogo. Si la función no responde, el chat sigue sin memoria.
+async function invocarAliasHospedajes(accion, body = {}) {
+  if (!supabase) return { ok: false, error: 'Sin conexión' }
+  const { data, error } = await supabase.functions.invoke('alias-hospedajes', { body: { accion, ...body }, headers: cabeceraPanel() })
+  if (error) return { ok: false, error: error.message }
+  return data
+}
+export const aliasHospedajesApi = {
+  listar: () => invocarAliasHospedajes('listar'),
+  guardar: (leido, hospedajeId) => invocarAliasHospedajes('guardar', { leido, hospedajeId }),
+  olvidar: (leido) => invocarAliasHospedajes('olvidar', { leido }),
+}
+
 // ── Sincronizar conversaciones históricas desde Evolution API ──────────────────
 export async function sincronizarWhatsApp() {
   if (!supabase) return { error: 'Sin conexión' }

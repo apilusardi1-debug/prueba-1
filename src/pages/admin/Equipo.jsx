@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react'
-import { choferesApi, guiasApi, vendedoresApi, excursionesApi } from '../../lib/supabase.js'
+import { choferesApi, guiasApi, vendedoresApi, excursionesApi, usuariosAdminApi, plantillasWhatsAppCrm, enviarPlantillaWhatsApp } from '../../lib/supabase.js'
 import Ic, { IcGrande, IcTxt } from '../../components/admin/dashboard/Ic.jsx'
+import { avisar } from '../../components/ui/Avisos.jsx'
 
 const TABS = [
   { id: 'choferes',   label: 'Choferes',   icono: 'car', api: choferesApi },
@@ -10,6 +11,22 @@ const TABS = [
 
 const EMPTY = { nombre: '', whatsapp: '', codigo_referido: '', capacidad: '', notas: '' }
 const INPUT_F = 'w-full border border-gray-200 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-400'
+const BTN_ENVIAR = 'text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap px-3 py-1.5 rounded-lg border border-green-600 text-green-700 hover:bg-green-50 disabled:opacity-60 disabled:hover:bg-transparent dark:border-green-500 dark:text-green-400 dark:hover:bg-green-950/40 transition-colors'
+// Plantilla de Meta con la que sale el link personal desde el número de la agencia.
+// {{1}} = nombre, {{2}} = link. El idioma, la categoría y el texto se leen de la cuenta.
+const PLANTILLA_LINK = 'acesso_app_equipe'
+// El sitio público: en una prueba local, la dirección de la pantalla no le serviría a nadie.
+const SITIO = import.meta.env.VITE_SITIO_URL || 'https://prueba-1-rose.vercel.app'
+// La función devuelve el error de Meta en el cuerpo: el mensaje genérico no dice nada útil
+async function detalleError(error) {
+  try {
+    const cuerpo = await error.context.json()
+    const crudo = cuerpo?.detail || cuerpo?.error || ''
+    try { return JSON.parse(crudo)?.error?.message || crudo } catch { return crudo }
+  } catch {
+    return error?.message || 'Sin respuesta del servidor.'
+  }
+}
 const aNumero = (v) => (String(v).trim() === '' ? NaN : Number(String(v).replace(',', '.')))
 
 const LABELS = { choferes: 'chofer', guias: 'guía', vendedores: 'vendedor' }
@@ -25,6 +42,7 @@ export default function Equipo() {
   const [mostrarForm, setMostrarForm] = useState(false)
   const [guardando, setGuardando] = useState(false)
   const [copiadoId, setCopiadoId] = useState(null)
+  const [envios, setEnvios] = useState({}) // { id de la persona: 'enviando' | 'enviado' }
   // Choferes: tarifa propia por paseo (por viaje, no por pasajero), { excursion_id: 'texto' }
   const [paseos, setPaseos] = useState([])
   const [tarifas, setTarifas] = useState({})
@@ -40,6 +58,45 @@ export default function Equipo() {
     navigator.clipboard.writeText(`${window.location.origin}/${ruta}/${item.token}`)
     setCopiadoId(item.id)
     setTimeout(() => setCopiadoId((id) => (id === item.id ? null : id)), 2000)
+  }
+
+  // Manda el link personal desde el número de la agencia con la plantilla aprobada por Meta. Sale
+  // al apretar el botón; queda como conversación en el CRM, a nombre de quien lo mandó.
+  async function enviarLink(item) {
+    const ruta = tabActiva === 'guias' ? 'guia' : 'chofer'
+    setEnvios((e) => ({ ...e, [item.id]: 'enviando' }))
+    const fallar = (motivo) => {
+      setEnvios(({ [item.id]: _quitado, ...resto }) => resto)
+      avisar(`No se le envió el link a ${item.nombre}: ${motivo}`)
+    }
+    try {
+      const { data, error } = await plantillasWhatsAppCrm()
+      if (error) return fallar(await detalleError(error))
+      const plantilla = (data?.plantillas || []).find((p) => p.name === PLANTILLA_LINK)
+      if (!plantilla) return fallar(`la plantilla ${PLANTILLA_LINK} no figura como aprobada en Meta.`)
+      const { usuarios } = await usuariosAdminApi.getAll()
+      const email = String(JSON.parse(localStorage.getItem('admin_session') || '{}').email || '').trim().toLowerCase()
+      const yo = (usuarios || []).find((u) => String(u.email || '').trim().toLowerCase() === email)
+      const { error: errEnvio } = await enviarPlantillaWhatsApp({
+        phone: item.whatsapp,
+        nombre: item.nombre.trim(),
+        usuarioId: yo?.id,
+        plantilla: { name: plantilla.name, language: plantilla.language, category: plantilla.category, texto: plantilla.texto, params: [item.nombre.trim(), `${SITIO}/${ruta}/${item.token}`] },
+      })
+      if (errEnvio) return fallar(await detalleError(errEnvio))
+      setEnvios((e) => ({ ...e, [item.id]: 'enviado' }))
+    } catch (err) {
+      fallar(err?.message || 'error desconocido')
+    }
+  }
+
+  function botonEnviarLink(item) {
+    const estado = envios[item.id]
+    return (
+      <button onClick={() => enviarLink(item)} disabled={!!estado} title="Se envía por WhatsApp desde el número de la agencia" className={BTN_ENVIAR}>
+        <Ic n="send" className="h-3.5 w-3.5" />{estado === 'enviando' ? 'Enviando...' : estado === 'enviado' ? 'Enviado' : 'Enviar link'}
+      </button>
+    )
   }
 
   const tab = TABS.find((t) => t.id === tabActiva)
@@ -276,6 +333,7 @@ export default function Equipo() {
                           <IcTxt n="clip" />{copiadoId === item.id ? 'Copiado' : 'Copiar link'}
                         </button>
                       )}
+                      {(tabActiva === 'choferes' || tabActiva === 'guias') && item.whatsapp && botonEnviarLink(item)}
                       {item.whatsapp && (
                         <a
                           href={`https://wa.me/${item.whatsapp.replace(/\D/g, '')}?text=${encodeURIComponent(`Hola ${item.nombre} 👋`)}`}
@@ -334,14 +392,14 @@ export default function Equipo() {
                   {item.activo ? 'Activo' : 'Inactivo'}
                 </button>
               </div>
-              <div className="flex items-center justify-between gap-2 pt-3 border-t border-gray-50 dark:border-zinc-800">
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-gray-50 dark:border-zinc-800">
                 <button
                   onClick={() => abrirEditar(item)}
                   className="text-xs text-brand-600 dark:text-brand-400 hover:text-brand-800 dark:hover:text-brand-300 font-medium"
                 >
                   Editar
                 </button>
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center justify-end gap-3">
                   {(tabActiva === 'choferes' || tabActiva === 'guias') && (
                     <button
                       onClick={() => copiarLink(item)}
@@ -351,6 +409,7 @@ export default function Equipo() {
                       <IcTxt n="clip" />{copiadoId === item.id ? 'Copiado' : 'Copiar link'}
                     </button>
                   )}
+                  {(tabActiva === 'choferes' || tabActiva === 'guias') && item.whatsapp && botonEnviarLink(item)}
                   {item.whatsapp && (
                     <a
                       href={`https://wa.me/${item.whatsapp.replace(/\D/g, '')}?text=${encodeURIComponent(`Hola ${item.nombre} 👋`)}`}

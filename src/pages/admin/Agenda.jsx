@@ -8,7 +8,7 @@ import { MENSAJES_OPERACION, rellenarPlantilla } from '../../lib/mensajesDefault
 import { useSincronizado } from '../../lib/useSincronizado.js'
 import { renderTemplate, TEMPLATE_BODIES, PLANTILLA_AVISO_EXCURSION } from '../../../supabase/functions/_shared/plantillasWhatsapp.ts'
 import Ic, { IcGrande, IcTxt } from '../../components/admin/dashboard/Ic.jsx'
-import { nombrePaseo, claveTexto } from '../../lib/reservasPlanilla.js'
+import { nombrePaseo, claveTexto, saldoDe, formatMonto } from '../../lib/reservasPlanilla.js'
 import { horaDeReserva, tipoHorario } from '../../lib/horarios.js'
 import { infoEstado, hoyReservas } from '../../lib/estadosReserva.js'
 import OperacionesDelDia from '../../components/admin/OperacionesDelDia.jsx'
@@ -87,6 +87,10 @@ function normalizarReserva(r, catalogo = {}) {
     fecha: r.fecha,
     creadaEn: r.created_at || null,
     total: r.total || 0,
+    // Lo que le falta pagar al cliente, igual que la columna "Saldo" de Reservas. Sin valor de venta
+    // ni saldo cargados queda sin dato: al guía no se le puede decir que no hay nada para cobrar.
+    saldo: r.saldo_cliente == null && !Number(r.total) ? null : saldoDe(r),
+    moneda: r.moneda || 'BRL',
     chofer_id: r.chofer_id || null,
     guia_id: r.guia_id || null,
   }
@@ -955,14 +959,13 @@ function ModalPasajeros({ salida, choferes, guias, asignaciones, guiaAsignacione
       // entre sí): completo para el guía (con chofer y saldo), simple para el chofer
       function bloquePasajeroGuia(r) {
         const choferR = choferes.find((c) => c.id === asignaciones[r.id])
-        const saldo = Math.max((r.total || 0) - (r.pagado || 0), 0)
         return [
           `*${r.clienteNombre}* — 👥 ${r.personas} pessoas`,
           `🕒 Horário: ${horaDePasajero(r, excursion) || 'a confirmar'}`,
           `🏨 ${r.hospedaje || 'Sem hospedagem'}`,
           `📞 Contato: +${r.clienteWhatsapp}`,
           `🚗 Motorista: ${choferR ? choferR.nombre : 'Sem motorista'}${choferR?.whatsapp ? ` · 📞 +${choferR.whatsapp}` : ''}`,
-          `💰 Saldo a pagar: ${formatPrecio(saldo)}`,
+          `💰 Saldo a pagar: ${r.saldo == null ? 'a confirmar' : formatMonto(r.saldo, r.moneda)}`,
         ].join('\n')
       }
       function bloquePasajeroChofer(r) {

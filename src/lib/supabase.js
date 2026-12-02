@@ -375,7 +375,9 @@ export const panelOperativoApi = {
     const { data, error } = await supabase
       ?.from('operaciones_avisos').select('*, operaciones(fecha, excursiones(nombre))')
       .eq(campo, id).order('created_at', { ascending: false }) || {}
-    const hoy = new Date().toISOString().split('T')[0]
+    // "Hoy" en hora de Recife (2026-12-02): con toISOString() (UTC) el aviso del dia desaparecia
+    // a las 21:00 de Brasil, cuando en UTC ya es el dia siguiente.
+    const hoy = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Recife' })
     return { data: data?.filter(a => (a.operaciones?.fecha || hoy) >= hoy), error }
   },
   marcarLeido: (id) => supabase?.from('operaciones_avisos').update({ leido_at: new Date().toISOString() }).eq('id', id).is('leido_at', null),

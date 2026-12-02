@@ -6,7 +6,7 @@ import { calcularCostoOperativo } from '../../lib/costosOperativos.js'
 import { avisar } from '../../components/ui/Avisos.jsx'
 import { MENSAJES_OPERACION, rellenarPlantilla } from '../../lib/mensajesDefault.js'
 import { useSincronizado } from '../../lib/useSincronizado.js'
-import { renderTemplate, TEMPLATE_BODIES, PLANTILLA_AVISO_EXCURSION } from '../../../supabase/functions/_shared/plantillasWhatsapp.ts'
+import { renderTemplate, TEMPLATE_BODIES, PLANTILLA_AVISO_EXCURSION, PLANTILLA_AVISO_EXCURSION_SIN_OPCIONALES } from '../../../supabase/functions/_shared/plantillasWhatsapp.ts'
 import Ic, { IcGrande, IcTxt } from '../../components/admin/dashboard/Ic.jsx'
 import { nombrePaseo, claveTexto, saldoDe, formatMonto } from '../../lib/reservasPlanilla.js'
 import { horaDeReserva, tipoHorario } from '../../lib/horarios.js'
@@ -190,7 +190,6 @@ async function textoError(error) {
   return detalle?.error || error?.message || 'No se pudo enviar'
 }
 
-const SITIO = import.meta.env.VITE_SITIO_URL || 'https://prueba-1-rose.vercel.app'
 
 const AVATAR_COLORS = ['bg-blue-500','bg-purple-500','bg-emerald-500','bg-orange-400','bg-pink-500','bg-teal-500','bg-indigo-500','bg-rose-500']
 
@@ -865,24 +864,26 @@ function ModalPasajeros({ salida, choferes, guias, asignaciones, guiaAsignacione
     if (!hora) faltan.push('hora de recogida')
     if (!unaLinea(r.hospedaje)) faltan.push('hospedaje')
     if (!r.clienteWhatsapp) faltan.push('WhatsApp del cliente')
-    // Sin archivo de opcionales, el link lleva a la página del paseo en la web
-    const link = excursion.opcionales_imagen || (excursion.excursionId ? `${SITIO}/excursiones/${excursion.excursionId}` : SITIO)
+    // Solo los paseos con catálogo de opcionales (hoy Maragogi) llevan el link; los demás usan la plantilla sin esa parte
+    const conCatalogo = !!excursion.opcionales_imagen
     // El teléfono del chofer va junto a su nombre, con + y código de país: WhatsApp lo muestra tocable,
     // igual que el del guía. Si no tiene teléfono cargado, queda solo el nombre.
     const telChofer = telefonoInternacional(choferR?.whatsapp)
     const params = [
-      unaLinea(r.clienteNombre).split(' ')[0], excursion.nombre, choferR ? `${choferR.nombre}${telChofer ? ` (${telChofer})` : ''}` : '', hora, r.hospedaje, guiaAsignado?.nombre, link, telGuia,
+      unaLinea(r.clienteNombre).split(' ')[0], excursion.nombre, choferR ? `${choferR.nombre}${telChofer ? ` (${telChofer})` : ''}` : '', hora, r.hospedaje, guiaAsignado?.nombre,
+      ...(conCatalogo ? [excursion.opcionales_imagen] : []), telGuia,
     ].map(unaLinea)
-    return { params, faltan }
+    const clave = conCatalogo ? 'aviso_excursion_cliente' : 'aviso_excursion_cliente_sin_opcionales'
+    return { params, faltan, clave, plantilla: conCatalogo ? PLANTILLA_AVISO_EXCURSION : PLANTILLA_AVISO_EXCURSION_SIN_OPCIONALES }
   }
 
   // El mismo texto que le llega al cliente por WhatsApp. Avisa si todavía no se podría mandar.
   function mensajeClientePreview(r) {
-    const { params, faltan } = datosAvisoCliente(r)
+    const { params, faltan, clave } = datosAvisoCliente(r)
     const avisos = []
     if (fecha !== mananaBrasil()) avisos.push('Ojo: este aviso dice "mañana", así que solo se manda si el paseo es mañana.')
     if (faltan.length) avisos.push(`Falta para poder mandarlo: ${faltan.join(', ')}.`)
-    const texto = renderTemplate('aviso_excursion_cliente', params.map((p) => p || '___'))
+    const texto = renderTemplate(clave, params.map((p) => p || '___'))
     return avisos.length ? `${avisos.join('\n')}\n\n${texto}` : texto
   }
 
@@ -899,7 +900,7 @@ function ModalPasajeros({ salida, choferes, guias, asignaciones, guiaAsignacione
         out.push({ destino, phone, reservaId: r.id, ok: false, error: 'No se mandó: el aviso dice "mañana" y este paseo no es mañana' })
         continue
       }
-      const { params, faltan } = datosAvisoCliente(r)
+      const { params, faltan, clave, plantilla } = datosAvisoCliente(r)
       if (faltan.length) {
         out.push({ destino, phone, reservaId: r.id, ok: false, error: `No se mandó: falta ${faltan.join(', ')}` })
         continue
@@ -907,7 +908,7 @@ function ModalPasajeros({ salida, choferes, guias, asignaciones, guiaAsignacione
       const { error } = await enviarPlantillaWhatsApp({
         phone: r.clienteWhatsapp,
         nombre: r.clienteNombre,
-        plantilla: { ...PLANTILLA_AVISO_EXCURSION, texto: TEMPLATE_BODIES.aviso_excursion_cliente, params },
+        plantilla: { ...plantilla, texto: TEMPLATE_BODIES[clave], params },
         avisoOperacion: true,
       })
       out.push({ destino, phone, reservaId: r.id, ok: !error, error: error ? await textoError(error) : null })

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { supabase } from '../../lib/supabase.js'
 import { claveTexto } from '../../lib/reservasPlanilla.js'
 import { hora24, necesitaHoraPropia, tipoHorario, horaDeReserva } from '../../lib/horarios.js'
@@ -17,6 +17,12 @@ const VACIA = {
   total: '', sena: '', saldo_cliente: '', moneda: 'BRL',
   chofer_texto: '', comision_chofer: '', hospedaje: '', vendedor_texto: '',
   notas: '', estado: ESTADO_INICIAL,
+}
+
+// Valores por defecto de una reserva nueva: hora de recogida, valor por persona y seña por persona (R$)
+const DEFECTOS = {
+  [claveTexto('Isla de Santo Aleixo')]: { hora: '08:00', valor: 170, sena: 20 },
+  [claveTexto('Praia dos Carneiros')]: { hora: '07:30', valor: 180, sena: 20 },
 }
 
 const ESTADOS = { pendiente: 'Pendiente', confirmada: 'Confirmada', completada: 'Completada', cancelada: 'Cancelada' }
@@ -55,10 +61,32 @@ export default function ModalReservaPlanilla({ reserva, excursiones, sugerencias
     return () => { vivo = false }
   }, [])
 
+  // Lo que se completa solo en una reserva nueva de los paseos principales (2026-12-02). Valor y seña
+  // son por persona y se multiplican por la cantidad. Lo que la persona escribe o cambia a mano no se pisa.
+  const tocados = useRef(new Set())
+  const conDefecto = useRef(false)
+
   function set(k, v) {
+    if (['total', 'sena', 'hora_recogida'].includes(k)) tocados.current.add(k)
     setForm(p => {
       const n = { ...p, [k]: v }
-      if (!saldoManual && (k === 'total' || k === 'sena')) {
+      if (!reserva && (k === 'paseo' || k === 'personas')) {
+        const d = DEFECTOS[claveTexto(n.paseo)]
+        const cant = Math.max(parseInt(n.personas, 10) || 1, 1)
+        if (d) {
+          if (!tocados.current.has('hora_recogida')) n.hora_recogida = d.hora
+          if (!tocados.current.has('total')) n.total = String(d.valor * cant)
+          if (!tocados.current.has('sena')) n.sena = String(d.sena * cant)
+          conDefecto.current = true
+        } else if (conDefecto.current && k === 'paseo') {
+          // Cambió a un paseo sin valores predefinidos: se limpia lo que se había completado solo
+          if (!tocados.current.has('hora_recogida')) n.hora_recogida = ''
+          if (!tocados.current.has('total')) n.total = ''
+          if (!tocados.current.has('sena')) n.sena = ''
+          conDefecto.current = false
+        }
+      }
+      if (!saldoManual && ['total', 'sena', 'paseo', 'personas'].includes(k)) {
         const t = aNumero(n.total), s = aNumero(n.sena)
         n.saldo_cliente = t == null ? '' : String(Math.max(t - (s || 0), 0))
       }

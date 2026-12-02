@@ -1,145 +1,49 @@
 import { useState, useEffect, useCallback } from 'react'
 import { Link } from 'react-router-dom'
-import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
-import { excursionesApi, leadsApi, clientesApi, reservasApi, movimientosApi, propuestasApi, normalizarExcursion } from '../../lib/supabase.js'
-import { formatPrecio } from '../../data/mockData.js'
-import { etiquetaInteres } from '../../../supabase/functions/_shared/interes.ts'
+import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts'
+import { leadsApi, reservasApi, propuestasApi, operacionesApi, recordatoriosApi } from '../../lib/supabase.js'
+import { filtrosApi } from '../../lib/filtros.js'
 import Ic from '../../components/admin/dashboard/Ic.jsx'
-import { useEtapas, etapaDe, claveVisible, estiloFondoEtapa, clavesDeEntrada } from '../../lib/embudo.js'
+import { useEtapas, etapaDe, etapasDelEmbudo, embudoDeEtapa, claveVisible } from '../../lib/embudo.js'
 import { useSincronizado } from '../../lib/useSincronizado.js'
-
-// Las tablas que alimentan los números del Dashboard: si cambia cualquiera de estas (una
-// reserva nueva, un pago, un lead que entró por WhatsApp...) se vuelve a cargar solo.
-const TABLAS_DASHBOARD = ['excursiones', 'leads', 'clientes', 'reservas', 'movimientos_caja', 'propuestas']
 import {
   useMetricasCRM, Encabezado,
   TarjetaSinResponder, TarjetaTiempoRespuesta, TarjetaActividad, TarjetaGasto,
 } from '../../components/admin/dashboard/CRMCards.jsx'
 import AlertasOperaciones from '../../components/admin/dashboard/AlertasOperaciones.jsx'
 
-// Tarjeta "Costos operativos" oculta hasta que estén bien cargados los costos por reserva
-// (pedido de Cristian, 2026-10-15: con datos a medio cargar confundía). Volver a true para mostrarla.
-const MOSTRAR_COSTOS_OPERATIVOS = false
+// Las tablas que alimentan los números del Dashboard: si cambia cualquiera de estas (una
+// reserva nueva, un lead que entró por WhatsApp, una operación cerrada...) se vuelve a cargar solo.
+const TABLAS_DASHBOARD = ['leads', 'reservas', 'propuestas', 'operaciones', 'recordatorios']
 
-const ESTADOS_PROPUESTA = [
-  { key: 'enviada',   label: 'Enviadas',   color: '#f59e0b' },
-  { key: 'cerrada',   label: 'Cerradas',   color: '#22c55e' },
-  { key: 'rechazada', label: 'Rechazadas', color: '#ef4444' },
-]
+// Dashboard rehecho el 2/12/2026 (pedido de Cristian): sin Finanzas (va en su propia sección) y con
+// lo que sirve para decidir el día. Las reglas de lo que se mide:
+//  - Los 3 paseos principales (Maragogi, Carneiros, Aleixo) tienen horario y precio fijos: no cuentan
+//    como "sin horario" ni "sin valor". Traslados y el resto de los paseos se cargan a mano.
+//  - El chofer se carga recién al gestionar (cerrar) la operación, así que no es un faltante de la reserva.
+const PRINCIPALES = /maragogi|carneiros|aleixo/i
+const DIAS_FRENADO = 7
+const DIAS_GRAFICO = 14
+const DIAS_CARGA = 30
 
-function formatFechaRelativa(iso) {
-  if (!iso) return ''
-  const d = new Date(iso)
-  const ahora = new Date()
-  if (d.toDateString() === ahora.toDateString()) {
-    return `Hoy, ${d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })}`
-  }
-  return d.toLocaleDateString('es-AR', { day: 'numeric', month: 'short' })
+const hoyISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` } // fecha local, no UTC
+const sumarDias = (iso, n) => {
+  const d = new Date(`${iso}T12:00:00`)
+  d.setDate(d.getDate() + n)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
-
-const RANKING_EXCURSIONES = [
-  { key: 'maragogi',  label: 'Maragogi',     color: '#38bdf8' },
-  { key: 'carneiros', label: 'Carneiros',    color: '#a78bfa' },
-  { key: 'aleixo',    label: 'Santo Aleixo', color: '#fb923c' },
-]
-
-const MESES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic']
-
-function serieMensualExcursiones(reservas) {
-  const anioActual = new Date().getFullYear()
-  return MESES.map((mes, i) => {
-    const fila = { mes }
-    RANKING_EXCURSIONES.forEach(r => {
-      fila[r.key] = reservas.filter(res => {
-        if (!res.fecha) return false
-        const [y, m] = res.fecha.split('-').map(Number)
-        return y === anioActual && m - 1 === i && res.excursiones?.nombre?.toLowerCase().includes(r.key)
-      }).length
-    })
-    return fila
-  })
-}
-
-function TooltipExcursiones({ active, payload, label }) {
-  if (!active || !payload?.length) return null
-  return (
-    <div className="min-w-[140px] rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs shadow-lg dark:border-white/15 dark:bg-zinc-900 dark:shadow-black/40">
-      <p className="mb-1.5 font-semibold text-gray-700 dark:text-zinc-200">{label}</p>
-      {payload.map(p => (
-        <div key={p.dataKey} className="flex items-center gap-2 py-0.5">
-          <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: p.color }} />
-          <span className="text-gray-500 dark:text-zinc-400">{p.name}</span>
-          <span className="ml-auto font-semibold text-gray-800 dark:text-white">{p.value}</span>
-        </div>
-      ))}
-    </div>
-  )
-}
-
-function GraficoMensualExcursiones({ datos }) {
-  const hayDatos = datos.some(fila => RANKING_EXCURSIONES.some(r => fila[r.key] > 0))
-
-  return (
-    <div className="flex h-full flex-col">
-      <div className="min-h-[260px] flex-1 text-gray-300 dark:text-zinc-700">
-        <ResponsiveContainer width="100%" height="100%">
-          <AreaChart data={datos} margin={{ top: 10, right: 12, left: 0, bottom: 0 }}>
-            <defs>
-              {RANKING_EXCURSIONES.map(r => (
-                <linearGradient key={r.key} id={`grad-${r.key}`} x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor={r.color} stopOpacity={0.35} />
-                  <stop offset="95%" stopColor={r.color} stopOpacity={0} />
-                </linearGradient>
-              ))}
-            </defs>
-            <CartesianGrid stroke="currentColor" strokeDasharray="3 3" vertical={false} />
-            <XAxis dataKey="mes" tick={{ fill: '#9ca3af', fontSize: 11 }} axisLine={false} tickLine={false} />
-            <YAxis allowDecimals={false} tick={{ fill: '#9ca3af', fontSize: 11 }} axisLine={false} tickLine={false} width={28} />
-            <Tooltip content={<TooltipExcursiones />} />
-            {RANKING_EXCURSIONES.map(r => (
-              <Area
-                key={r.key}
-                type="monotone"
-                dataKey={r.key}
-                name={r.label}
-                stroke={r.color}
-                strokeWidth={2.5}
-                fill={`url(#grad-${r.key})`}
-                dot={{ r: 3, strokeWidth: 0, fill: r.color }}
-                activeDot={{ r: 5 }}
-              />
-            ))}
-          </AreaChart>
-        </ResponsiveContainer>
-      </div>
-      {!hayDatos && (
-        <p className="-mt-8 text-center text-sm text-gray-400 dark:text-zinc-600">Sin reservas todavía este año para estos paseos.</p>
-      )}
-      <div className="mt-2 flex items-center justify-center gap-6">
-        {RANKING_EXCURSIONES.map(r => (
-          <div key={r.key} className="flex items-center gap-2">
-            <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: r.color }} />
-            <span className="text-xs text-gray-500 dark:text-zinc-400">{r.label}</span>
-          </div>
-        ))}
-      </div>
-    </div>
-  )
-}
-
-function limitesMesActual() {
-  const hoy = new Date()
-  const desde = new Date(hoy.getFullYear(), hoy.getMonth(), 1).toISOString().split('T')[0]
-  const hasta = new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0).toISOString().split('T')[0]
-  return { desde, hasta }
-}
+const nombreDe = r => r.paseo || r.excursiones?.nombre || ''
+const esPrincipal = r => PRINCIPALES.test(nombreDe(r))
+const fmt = n => Number(n || 0).toLocaleString('es-AR')
+const pct = (a, b) => (b > 0 ? Math.round((a / b) * 100) : null)
 
 /* ─── Piezas de la pantalla ─────────────────────────────────────── */
-function StatCard({ icon, label, value, hint, to }) {
+function StatCard({ icon, label, value, hint, to, tono }) {
+  const color = tono === 'rojo' ? 'text-red-500 dark:text-red-400' : tono === 'ambar' ? 'text-amber-500 dark:text-amber-400' : tono === 'verde' ? 'text-green-600 dark:text-green-400' : 'text-gray-900 dark:text-white'
   return (
     <Link to={to} className="dash-card relative block px-[18px] py-4 transition-all hover:shadow-md dark:hover:border-white/20">
       <p className="pr-11 text-[11.5px] font-semibold text-gray-500 dark:text-zinc-400">{label}</p>
-      <p className="mt-1 whitespace-nowrap text-[22px] font-extrabold tracking-tight text-gray-900 dark:text-white">{value}</p>
+      <p className={`mt-1 whitespace-nowrap text-[26px] font-extrabold tracking-tight ${color}`}>{value}</p>
       <p className="mt-0.5 text-[11px] text-gray-400 dark:text-zinc-500">{hint}</p>
       <span className="absolute right-3.5 top-3.5 grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-gray-100 to-gray-200 text-gray-700 dark:border dark:border-white/10 dark:from-zinc-700 dark:to-zinc-800 dark:text-zinc-100">
         <Ic n={icon} />
@@ -148,61 +52,73 @@ function StatCard({ icon, label, value, hint, to }) {
   )
 }
 
-function GaugePropuestas({ estados, total }) {
-  const cerradas = estados.find(e => e.key === 'cerrada')
-  const arco = 'M20 100 A80 80 0 0 1 180 100'
-  let acumulado = 0
+function Barra({ etiqueta, valor, total, color, nota }) {
+  const p = pct(valor, total)
   return (
-    <div className="relative mx-auto my-auto w-full max-w-[250px]">
-      <svg viewBox="0 0 200 112" role="img" aria-label={`Propuestas: ${estados.map(e => `${e.cantidad} ${e.label.toLowerCase()}`).join(', ')}`} className="block w-full">
-        <path d={arco} pathLength="100" fill="none" strokeWidth="15" className="stroke-gray-100 dark:stroke-white/10" />
-        {estados.map(e => {
-          const largo = (e.cantidad / total) * 100
-          const inicio = acumulado
-          acumulado += largo
-          if (largo <= 0) return null
-          return (
-            <path key={e.key} d={arco} pathLength="100" fill="none" stroke={e.color} strokeWidth="15"
-              strokeDasharray={`${Math.max(largo - 1.6, 0.1)} 200`} strokeDashoffset={-inicio} />
-          )
-        })}
-      </svg>
-      <div className="absolute inset-x-0 bottom-[8%] text-center">
-        <b className="block text-[34px] font-extrabold leading-none tracking-tight text-gray-900 dark:text-white">{Math.round(cerradas.pct)}%</b>
-        <span className="text-[11px] text-gray-500 dark:text-zinc-400">de las propuestas se cerraron</span>
+    <div className="py-2">
+      <div className="mb-1 flex items-baseline justify-between gap-3">
+        <p className="min-w-0 flex-1 text-[12.5px] font-semibold text-gray-800 dark:text-zinc-100">{etiqueta}</p>
+        <p className="shrink-0 text-[13px] font-extrabold text-gray-900 dark:text-white">{p == null ? '—' : `${p}%`}</p>
       </div>
+      <div className="h-2 w-full overflow-hidden rounded-full bg-gray-100 dark:bg-white/10">
+        <div className="h-2 rounded-full" style={{ width: `${p || 0}%`, backgroundColor: color }} />
+      </div>
+      {nota && <p className="mt-1 text-[11px] text-gray-400 dark:text-zinc-500">{nota}</p>}
+    </div>
+  )
+}
+
+function Numerito({ valor, etiqueta, tono }) {
+  const color = tono === 'rojo' ? 'text-red-500 dark:text-red-400' : tono === 'verde' ? 'text-green-600 dark:text-green-400' : tono === 'ambar' ? 'text-amber-500 dark:text-amber-400' : 'text-gray-900 dark:text-white'
+  return (
+    <div className="rounded-xl bg-gray-50 px-2 py-3 text-center dark:bg-white/[0.04]">
+      <b className={`block text-[22px] font-extrabold leading-none ${color}`}>{valor}</b>
+      <span className="mt-1 block text-[11px] text-gray-500 dark:text-zinc-400">{etiqueta}</span>
+    </div>
+  )
+}
+
+function TooltipPasajeros({ active, payload }) {
+  if (!active || !payload?.length) return null
+  const f = payload[0].payload
+  return (
+    <div className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs shadow-lg dark:border-white/15 dark:bg-zinc-900">
+      <p className="font-semibold text-gray-700 dark:text-zinc-200">{f.etiqueta}</p>
+      <p className="text-gray-500 dark:text-zinc-400">{f.pasajeros} pasajeros · {f.reservas} {f.reservas === 1 ? 'reserva' : 'reservas'}</p>
     </div>
   )
 }
 
 export default function Dashboard() {
   const session = JSON.parse(localStorage.getItem('admin_session') || '{}')
-  const [excursiones, setExcursiones] = useState([])
   const [leads, setLeads] = useState([])
-  const [clientes, setClientes] = useState([])
   const [reservas, setReservas] = useState([])
-  const [movimientos, setMovimientos] = useState([])
   const [propuestas, setPropuestas] = useState([])
+  const [operaciones, setOperaciones] = useState([])
+  const [recordatorios, setRecordatorios] = useState([])
+  const [filtrosPendientes, setFiltrosPendientes] = useState(null)
   const [loading, setLoading] = useState(true)
   const [periodo, setPeriodo] = useState('semana')
   const metricas = useMetricasCRM(periodo)
   const { etapas } = useEtapas()
 
   const cargar = useCallback(async () => {
-    const [{ data: ex }, { data: le }, { data: cl }, { data: re }, { data: mo }, { data: pr }] = await Promise.all([
-      excursionesApi.getAll(),
+    const hoy = hoyISO()
+    const [{ data: le }, { data: re }, { data: pr }, ops, rec, fil] = await Promise.all([
       leadsApi.getAll(),
-      clientesApi.getAll(),
       reservasApi.getAll(),
-      movimientosApi.getAll(),
       propuestasApi.getAll(),
+      operacionesApi.getDesde(hoy),
+      recordatoriosApi.getPendientes(),
+      filtrosApi.contar().catch(() => null),
     ])
-    setExcursiones((ex || []).map(normalizarExcursion))
     setLeads(le || [])
-    setClientes(cl || [])
     setReservas(re || [])
-    setMovimientos(mo || [])
     setPropuestas(pr || [])
+    setOperaciones(ops?.data || [])
+    setRecordatorios(rec?.data || [])
+    // Solo lo ven admin y superadmin; para el resto la función no responde y el cuadro se oculta
+    setFiltrosPendientes(fil?.ok ? fil.pendientes : null)
     setLoading(false)
   }, [])
 
@@ -211,39 +127,68 @@ export default function Dashboard() {
   // de seguridad, igual vuelve a cargar cada 1 minuto.
   useSincronizado(cargar, TABLAS_DASHBOARD)
 
-  const entradas = clavesDeEntrada(etapas)
-  const leadsNuevos = leads.filter(l => entradas.includes(l.estado)).length
-  const reservasPendientes = reservas.filter(r => r.estado === 'pendiente').length
-
-  const ingresosTotales = movimientos
-    .filter(m => m.tipo === 'ingreso' && m.estado === 'confirmado' && m.moneda === 'BRL')
-    .reduce((sum, m) => sum + Number(m.monto), 0)
-  const salidasTotales = movimientos
-    .filter(m => m.tipo === 'egreso' && m.estado === 'confirmado' && m.moneda === 'BRL')
-    .reduce((sum, m) => sum + Number(m.monto), 0)
-
-  const { desde: desdeMes, hasta: hastaMes } = limitesMesActual()
-  const costosOperativosMes = reservas
-    .filter(r => r.fecha >= desdeMes && r.fecha <= hastaMes)
-    .reduce((sum, r) => sum + Number(r.costo_operativo || 0), 0)
-
-  const serieMensual = serieMensualExcursiones(reservas)
-
-  const leadsRecientes = [...leads].sort((a, b) => (b.created_at || '').localeCompare(a.created_at || '')).slice(0, 5)
-  const movimientosRecientes = [...movimientos]
-    .sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''))
-    .slice(0, 5)
-
-  const totalPropuestas = propuestas.length
-  const estadosPropuesta = ESTADOS_PROPUESTA.map(e => {
-    const cantidad = propuestas.filter(p => p.estado === e.key).length
-    return { ...e, cantidad, pct: totalPropuestas > 0 ? (cantidad / totalPropuestas) * 100 : 0 }
-  })
-
   if (loading) return <div className="p-8 text-gray-400 dark:text-zinc-500">Cargando...</div>
 
+  const hoy = hoyISO()
+  const manana = sumarDias(hoy, 1)
+  const vigentes = reservas.filter(r => r.estado !== 'cancelada')
+
+  // ── Operaciones de hoy y mañana: un paseo en una fecha es una operación; está gestionada si ya se cerró
+  const cerradas = new Set(operaciones.map(o => `${o.excursion_id}|${o.fecha}`))
+  const opsProximas = new Map()
+  for (const r of vigentes) {
+    if (r.fecha !== hoy && r.fecha !== manana) continue
+    const clave = `${r.excursion_id || `paseo:${nombreDe(r)}`}|${r.fecha}`
+    opsProximas.set(clave, (opsProximas.get(clave) || 0) + 1)
+  }
+  const opsTotal = opsProximas.size
+  const opsSinGestionar = [...opsProximas.keys()].filter(k => !cerradas.has(k)).length
+
+  // ── Próximos 7 días: traslados y paseos que no son los 3 principales
+  const hasta7 = sumarDias(hoy, 6)
+  const proximos7Otros = vigentes.filter(r => r.fecha >= hoy && r.fecha <= hasta7 && !esPrincipal(r))
+  const sinHorario = proximos7Otros.filter(r => !String(r.hora_recogida || '').trim()).length
+  const sinValor = proximos7Otros.filter(r => !(Number(r.total) > 0)).length
+  const sinSaldo = proximos7Otros.filter(r => r.saldo_cliente == null).length
+
+  // ── Embudo de paquetes
+  const limiteFrenado = Date.now() - DIAS_FRENADO * 86400000
+  const etapasPaquetes = etapasDelEmbudo(etapas, 'paquetes').filter(e => e.tipo !== 'perdida')
+  const filasEmbudo = etapasPaquetes.map(e => {
+    const delasEtapa = leads.filter(l => claveVisible(etapas, l.estado) === e.clave)
+    const frenados = e.tipo === 'ganada' ? null : delasEtapa.filter(l => Date.parse(l.estado_at || l.created_at || '') < limiteFrenado).length
+    return { clave: e.clave, nombre: e.nombre, color: e.color, cantidad: delasEtapa.length, frenados }
+  })
+  const maxEmbudo = Math.max(1, ...filasEmbudo.map(f => f.cantidad))
+
+  // ── Propuestas
+  const cuentaPropuestas = estado => propuestas.filter(p => p.estado === estado).length
+
+  // ── Pasajeros de los próximos 14 días
+  const dias = Array.from({ length: DIAS_GRAFICO }, (_, i) => sumarDias(hoy, i))
+  const serie = dias.map(f => {
+    const del = vigentes.filter(r => r.fecha === f)
+    const [, m, d] = f.split('-')
+    return { fecha: f, etiqueta: `${Number(d)}/${Number(m)}`, reservas: del.length, pasajeros: del.reduce((s, r) => s + (Number(r.personas) || 1), 0) }
+  })
+  const totalPasajeros = serie.reduce((s, f) => s + f.pasajeros, 0)
+
+  // ── Carga de datos: reservas de los últimos 30 días
+  const desdeCarga = sumarDias(hoy, -DIAS_CARGA)
+  const recientes = vigentes.filter(r => r.fecha >= desdeCarga && r.fecha < hoy)
+  const recientesOtros = recientes.filter(r => !esPrincipal(r))
+  const conValor = recientesOtros.filter(r => Number(r.total) > 0).length
+  const conSaldo = recientes.filter(r => r.saldo_cliente != null).length
+
+  // ── Anfitriona
+  const esAnfitriona = l => embudoDeEtapa(etapaDe(etapas, claveVisible(etapas, l.estado))) === 'anfitriona'
+  const idsAnfitriona = new Set(leads.filter(esAnfitriona).map(l => l.id))
+  const tareasVencidas = recordatorios.filter(t => idsAnfitriona.has(t.lead_id) && t.fecha && String(t.fecha).slice(0, 10) < hoy).length
+  const enDestino = leads.filter(l => l.estado === 'anfitriona_cliente_destino').length
+  const enRetorno = leads.filter(l => l.estado === 'anfitriona_retorno').length
+
   const nombre = String(session.nombre || session.email || '').split(' ')[0]
-  const pendientesCRM = metricas.datos?.respuesta?.pendientes?.cantidad
+  const esperando = metricas.datos?.respuesta?.pendientes
   const pl = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`
 
   return (
@@ -253,8 +198,8 @@ export default function Dashboard() {
         <p className="mt-1.5 max-w-3xl text-sm text-gray-500 dark:text-zinc-400">
           Bienvenido de nuevo, <b className="text-gray-800 dark:text-white">{nombre}</b>.{' '}
           Hoy hay{' '}
-          {pendientesCRM != null && (<><b className="text-gray-800 dark:text-white">{pl(pendientesCRM, 'consulta esperando', 'consultas esperando')}</b> respuesta y </>)}
-          <b className="text-gray-800 dark:text-white">{pl(reservasPendientes, 'reserva', 'reservas')}</b> por confirmar.{' '}
+          {esperando?.cantidad != null && (<><b className="text-gray-800 dark:text-white">{pl(esperando.cantidad, 'consulta esperando', 'consultas esperando')}</b> respuesta y </>)}
+          <b className="text-gray-800 dark:text-white">{pl(opsSinGestionar, 'operación', 'operaciones')}</b> de hoy y mañana sin gestionar.{' '}
           <Link to="/admin/crm/whatsapp" className="font-semibold text-brand-600 hover:underline dark:text-zinc-100">Abrir el CRM</Link>
         </p>
       </div>
@@ -262,189 +207,106 @@ export default function Dashboard() {
       {metricas.error && !metricas.cargando && (
         <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-900 dark:bg-amber-950/30">
           <p className="text-sm font-semibold text-amber-800 dark:text-amber-300">No se pudieron cargar las métricas del CRM</p>
-          <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">Falta correr la migración de métricas en Supabase, o hay un problema de conexión.</p>
+          <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">Hay un problema de conexión o falta correr la migración de métricas en Supabase.</p>
         </div>
       )}
-
-      {/* Indicadores */}
-      <div className={`grid grid-cols-2 gap-4 lg:grid-cols-3 ${MOSTRAR_COSTOS_OPERATIVOS ? '2xl:grid-cols-6' : '2xl:grid-cols-5'}`}>
-        <StatCard icon="wallet" label="Ingresos totales" value={formatPrecio(ingresosTotales)} hint="Movimientos confirmados" to="/admin/finanzas" />
-        <StatCard icon="cash" label="Salidas totales" value={formatPrecio(salidasTotales)} hint="Movimientos confirmados" to="/admin/finanzas" />
-        <StatCard icon="target" label="Leads nuevos" value={leadsNuevos} hint="Sin contactar" to="/admin/leads" />
-        <StatCard icon="cal" label="Reservas pendientes" value={reservasPendientes} hint="Sin confirmar" to="/admin/reservas" />
-        <StatCard icon="users" label="Clientes" value={clientes.length} hint="Registrados" to="/admin/clientes" />
-        {MOSTRAR_COSTOS_OPERATIVOS && <StatCard icon="gear" label="Costos operativos" value={formatPrecio(costosOperativosMes)} hint="Del mes, según chofer por reserva" to="/admin/reservas" />}
-      </div>
 
       {/* Alertas de operaciones (se configuran en Configuración > Alertas) */}
       <AlertasOperaciones />
 
-      {/* Atención al cliente: espera, tiempo de respuesta, propuestas */}
-      <div className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-[1.25fr_1fr_1fr] md:gap-5">
-        <div className="lg:col-span-2 2xl:col-span-1"><TarjetaSinResponder datos={metricas.datos} cargando={metricas.cargando} /></div>
-        <TarjetaTiempoRespuesta datos={metricas.datos} cargando={metricas.cargando} periodo={periodo} />
+      {/* Lo urgente */}
+      <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+        <StatCard icon="chat" label="Esperando respuesta" value={esperando ? esperando.cantidad : '—'} tono={!esperando ? undefined : esperando.cantidad > 0 ? 'rojo' : 'verde'}
+          hint={!esperando ? 'Cargando...' : esperando.cantidad > 0 ? 'Conversaciones sin contestar' : 'Todo respondido'} to="/admin/crm/whatsapp" />
+        <StatCard icon="cal" label="Operaciones de hoy y mañana" value={opsTotal ? `${opsSinGestionar} de ${opsTotal}` : '—'} tono={opsSinGestionar > 0 ? 'ambar' : 'verde'}
+          hint={opsTotal ? 'sin gestionar (chofer y cierre)' : 'No hay operaciones'} to="/admin/agenda" />
+        <StatCard icon="alert" label="Traslados y otros: sin horario" value={`${sinHorario} de ${proximos7Otros.length}`} tono={sinHorario > 0 ? 'ambar' : 'verde'}
+          hint="Próximos 7 días. Los 3 principales tienen horario fijo" to="/admin/reservas" />
+        <StatCard icon="wallet" label="Traslados y otros: sin valor" value={`${sinValor} de ${proximos7Otros.length}`} tono={sinValor > 0 ? 'ambar' : 'verde'}
+          hint={`Próximos 7 días · ${sinSaldo} sin saldo`} to="/admin/reservas" />
+      </div>
 
-        <div className="dash-card flex flex-col">
-          <Encabezado titulo="Propuestas" sub="Enviadas, cerradas y rechazadas" />
-          {totalPropuestas === 0 ? (
-            <p className="py-10 text-center text-sm text-gray-400 dark:text-zinc-600">Sin propuestas todavía.</p>
-          ) : (
-            <>
-              <div className="flex flex-1 items-center py-3"><GaugePropuestas estados={estadosPropuesta} total={totalPropuestas} /></div>
-              <div className="grid grid-cols-3 gap-2">
-                {estadosPropuesta.map(e => (
-                  <div key={e.key} className="rounded-xl bg-gray-50 px-2 py-2 text-center dark:bg-white/[0.04]">
-                    <b className="block text-[17px] font-extrabold text-gray-900 dark:text-white">{e.cantidad}</b>
-                    <span className="inline-flex items-center gap-1.5 text-[11px] text-gray-500 dark:text-zinc-400">
-                      <i className="h-[7px] w-[7px] rounded-full" style={{ background: e.color }} />{e.label}
-                    </span>
-                  </div>
-                ))}
+      {/* Embudo y propuestas */}
+      <div className="grid gap-4 xl:grid-cols-[1.25fr_1fr] md:gap-5">
+        <div className="dash-card">
+          <Encabezado titulo="Embudo de paquetes" sub={`Clientes por etapa y cuántos están frenados hace más de ${DIAS_FRENADO} días`}
+            derecha={<Link to="/admin/leads" className="rounded-xl border border-gray-200 px-3 py-1.5 text-xs font-bold text-gray-700 transition-colors hover:bg-gray-50 dark:border-white/15 dark:text-zinc-200 dark:hover:bg-white/[0.08]">Ver embudo</Link>} />
+          <div className="mt-3 space-y-2.5">
+            {filasEmbudo.map(f => (
+              <div key={f.clave} className="grid grid-cols-[140px_1fr_auto] items-center gap-3 sm:grid-cols-[170px_1fr_auto]">
+                <span className="truncate text-[12.5px] font-semibold text-gray-800 dark:text-zinc-100" title={f.nombre}>{f.nombre}</span>
+                <div className="h-3.5 overflow-hidden rounded-md bg-gray-100 dark:bg-white/10">
+                  <div className="h-full rounded-md" style={{ width: `${Math.max((f.cantidad / maxEmbudo) * 100, f.cantidad ? 1.5 : 0)}%`, backgroundColor: f.color }} />
+                </div>
+                <span className="min-w-[110px] text-right text-[12px] font-bold text-gray-900 dark:text-white">
+                  {fmt(f.cantidad)}
+                  {f.frenados > 0 && <span className="ml-1.5 font-bold text-amber-500 dark:text-amber-400">· {fmt(f.frenados)} frenados</span>}
+                </span>
               </div>
-            </>
-          )}
-        </div>
-      </div>
-
-      {/* Reservas por mes + actividad del CRM */}
-      <div className="grid gap-4 xl:grid-cols-[1.5fr_1fr] 2xl:grid-cols-[1.9fr_1fr] md:gap-5">
-        <div className="dash-card flex flex-col">
-          <Encabezado titulo="Reservas por mes y paseo" sub="Del año en curso" />
-          <div className="mt-3 flex-1"><GraficoMensualExcursiones datos={serieMensual} /></div>
-        </div>
-        <TarjetaActividad metricas={metricas} periodo={periodo} setPeriodo={setPeriodo} />
-      </div>
-
-      {/* Leads y movimientos */}
-      <div className="grid gap-4 xl:grid-cols-[1.5fr_1fr] 2xl:grid-cols-[1.9fr_1fr] md:gap-5">
-        <div className="dash-card">
-          <Encabezado
-            titulo="Leads recientes"
-            sub={`${leadsNuevos} ${leadsNuevos === 1 ? 'lead nuevo' : 'leads nuevos'} sin contactar`}
-            derecha={<Link to="/admin/leads" className="rounded-xl border border-gray-200 px-3 py-1.5 text-xs font-bold text-gray-700 transition-colors hover:bg-gray-50 dark:border-white/15 dark:text-zinc-200 dark:hover:bg-white/[0.08]">Ver todos</Link>}
-          />
-          {leadsRecientes.length === 0 ? (
-            <p className="py-6 text-sm text-gray-400 dark:text-zinc-600">Sin leads todavía.</p>
-          ) : (
-            <div className="mt-3 overflow-x-auto">
-              <table className="w-full min-w-[520px] border-collapse">
-                <thead>
-                  <tr className="border-b border-gray-100 text-left text-[10.5px] font-bold uppercase tracking-wider text-gray-400 dark:border-white/[0.07] dark:text-zinc-500">
-                    <th className="px-2.5 py-2">Lead</th>
-                    <th className="px-2.5 py-2">Interés</th>
-                    <th className="px-2.5 py-2">Estado</th>
-                    <th className="px-2.5 py-2">Ingreso</th>
-                    <th className="px-2.5 py-2" />
-                  </tr>
-                </thead>
-                <tbody>
-                  {leadsRecientes.map(lead => {
-                    const etapa = etapaDe(etapas, claveVisible(etapas, lead.estado))
-                    return (
-                      <tr key={lead.id} className="border-b border-gray-50 last:border-0 dark:border-white/[0.04]">
-                        <td className="px-2.5 py-2.5">
-                          <div className="flex items-center gap-2.5">
-                            <span className="grid h-[30px] w-[30px] shrink-0 place-items-center rounded-[10px] bg-gradient-to-br from-gray-200 to-gray-300 text-xs font-extrabold text-gray-700 dark:from-zinc-600 dark:to-zinc-800 dark:text-white">
-                              {(lead.nombre || '?')[0].toUpperCase()}
-                            </span>
-                            <div className="min-w-0">
-                              <p className="truncate text-[12.5px] font-bold text-gray-900 dark:text-white">{lead.nombre}</p>
-                              <p className="text-[11px] text-gray-400 dark:text-zinc-500">{lead.whatsapp}</p>
-                            </div>
-                          </div>
-                        </td>
-                        <td className="px-2.5 py-2.5 text-[12.5px] text-gray-700 dark:text-zinc-200">{etiquetaInteres(lead) || '—'}</td>
-                        <td className="px-2.5 py-2.5">
-                          {etapa && (
-                            <span className="inline-flex max-w-[190px] items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold text-gray-800 dark:text-zinc-100" style={estiloFondoEtapa(etapa.color)}>
-                              <i className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: etapa.color }} />
-                              <span className="truncate">{etapa.nombre}</span>
-                            </span>
-                          )}
-                        </td>
-                        <td className="whitespace-nowrap px-2.5 py-2.5 text-[12.5px] text-gray-500 dark:text-zinc-400">{formatFechaRelativa(lead.created_at)}</td>
-                        <td className="px-2.5 py-2.5 text-right">
-                          <a
-                            href={`https://wa.me/${lead.whatsapp}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            title={`Abrir WhatsApp de ${lead.nombre}`}
-                            className="inline-grid h-[30px] w-[30px] place-items-center rounded-[10px] bg-green-50 text-green-600 transition-colors hover:bg-green-100 dark:bg-green-500/15 dark:text-green-400 dark:hover:bg-green-500/25"
-                          >
-                            <Ic n="chat" className="h-4 w-4" />
-                          </a>
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-
-        <div className="dash-card">
-          <Encabezado
-            titulo="Movimientos recientes"
-            sub="Últimos ingresos y egresos"
-            derecha={<Link to="/admin/finanzas" className="text-xs font-semibold text-brand-600 hover:underline dark:text-zinc-200">Ver todos</Link>}
-          />
-          {movimientosRecientes.length === 0 ? (
-            <p className="py-6 text-sm text-gray-400 dark:text-zinc-600">Sin movimientos todavía.</p>
-          ) : (
-            <div className="mt-3">
-              {movimientosRecientes.map((m, i) => (
-                <div key={m.id} className="relative flex items-center gap-3 py-2.5">
-                  {i < movimientosRecientes.length - 1 && <span className="absolute left-[15px] top-10 -bottom-2 w-px bg-gray-200 dark:bg-white/10" />}
-                  <span className={`relative z-10 grid h-[31px] w-[31px] shrink-0 place-items-center rounded-full ${
-                    m.tipo === 'ingreso' ? 'bg-green-50 text-green-600 dark:bg-green-500/15 dark:text-green-400' : 'bg-red-50 text-red-500 dark:bg-red-500/15 dark:text-red-400'
-                  }`}>
-                    <Ic n={m.tipo === 'ingreso' ? 'up' : 'down'} className="h-[15px] w-[15px]" />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[12.5px] font-bold text-gray-900 dark:text-white">{m.concepto}</p>
-                    <p className="text-[11px] text-gray-400 dark:text-zinc-500">{formatFechaRelativa(m.created_at)}</p>
-                  </div>
-                  <p className={`whitespace-nowrap text-[12.5px] font-extrabold ${m.tipo === 'ingreso' ? 'text-green-600 dark:text-green-400' : 'text-red-500 dark:text-red-400'}`}>
-                    {m.tipo === 'ingreso' ? '+' : '-'} {formatPrecio(m.monto, m.moneda)}
-                  </p>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Cupos y gasto */}
-      <div className="grid gap-4 lg:grid-cols-[1.2fr_1fr] md:gap-5">
-        <div className="dash-card">
-          <Encabezado
-            titulo="Cupos disponibles"
-            sub="Ocupación de cada paseo"
-            derecha={<Link to="/admin/excursiones" className="rounded-xl border border-gray-200 px-3 py-1.5 text-xs font-bold text-gray-700 transition-colors hover:bg-gray-50 dark:border-white/15 dark:text-zinc-200 dark:hover:bg-white/[0.08]">Gestionar</Link>}
-          />
-          {excursiones.length === 0 && <p className="py-6 text-sm text-gray-400 dark:text-zinc-600">Sin paseos todavía.</p>}
-          <div className="mt-2">
-            {excursiones.map(ex => {
-              const pct = ex.cupos > 0 ? Math.round(((ex.cupos - ex.cuposDisponibles) / ex.cupos) * 100) : 0
-              return (
-                <div key={ex.id} className="py-2.5">
-                  <div className="mb-1 flex items-center justify-between gap-3">
-                    <p className="min-w-0 flex-1 truncate text-[12.5px] font-bold text-gray-800 dark:text-white">{ex.nombre}</p>
-                    <p className="shrink-0 text-[11.5px] text-gray-500 dark:text-zinc-400">{ex.cuposDisponibles} libre{ex.cuposDisponibles !== 1 ? 's' : ''}</p>
-                  </div>
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-gray-100 dark:bg-white/10">
-                    <div
-                      className={`h-1.5 rounded-full ${pct >= 80 ? 'bg-gradient-to-r from-red-400 to-red-500' : pct >= 50 ? 'bg-gradient-to-r from-amber-300 to-amber-400' : 'bg-gradient-to-r from-emerald-400 to-emerald-500'}`}
-                      style={{ width: `${pct}%` }}
-                    />
-                  </div>
-                </div>
-              )
-            })}
+            ))}
           </div>
         </div>
 
+        <div className="dash-card">
+          <Encabezado titulo="Propuestas" sub="Desde el filtro hasta que el cliente confirma"
+            derecha={<Link to="/admin/paquetes/enviadas" className="text-xs font-semibold text-brand-600 hover:underline dark:text-zinc-200">Ver enviadas</Link>} />
+          <div className={`mt-4 grid gap-2.5 ${filtrosPendientes != null ? 'grid-cols-2 sm:grid-cols-3' : 'grid-cols-2'}`}>
+            {filtrosPendientes != null && <Numerito valor={fmt(filtrosPendientes)} etiqueta="Filtros pendientes" tono={filtrosPendientes > 0 ? 'ambar' : undefined} />}
+            <Numerito valor={fmt(cuentaPropuestas('enviada'))} etiqueta="Enviadas" />
+            <Numerito valor={fmt(cuentaPropuestas('archivada'))} etiqueta="Elegidas, esperando" tono="ambar" />
+            <Numerito valor={fmt(cuentaPropuestas('cerrada'))} etiqueta="Confirmadas" tono="verde" />
+            <Numerito valor={fmt(cuentaPropuestas('rechazada'))} etiqueta="Rechazadas" tono={cuentaPropuestas('rechazada') > 0 ? 'rojo' : undefined} />
+          </div>
+          <p className="mt-3 text-[11px] text-gray-400 dark:text-zinc-500">«Elegidas» son las propuestas donde el cliente ya eligió opciones y falta que confirme.</p>
+        </div>
+      </div>
+
+      {/* Próximos días, carga de datos y anfitriona */}
+      <div className="grid gap-4 xl:grid-cols-[1.3fr_1fr_1fr] md:gap-5">
+        <div className="dash-card flex flex-col">
+          <Encabezado titulo="Pasajeros de los próximos 14 días" sub={`${fmt(totalPasajeros)} en total · para preparar choferes y guías`} />
+          <div className="mt-3 h-[130px] flex-1 text-gray-300 dark:text-zinc-700">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={serie} margin={{ top: 16, right: 4, left: 4, bottom: 0 }}>
+                <XAxis dataKey="etiqueta" tick={{ fill: '#9ca3af', fontSize: 10 }} axisLine={false} tickLine={false} interval={0} />
+                <YAxis hide domain={[0, 'dataMax + 2']} />
+                <Tooltip content={<TooltipPasajeros />} cursor={{ fill: 'rgba(148,163,184,0.12)' }} />
+                <Bar dataKey="pasajeros" isAnimationActive={false} radius={[4, 4, 0, 0]} label={{ position: 'top', fill: '#9ca3af', fontSize: 10, formatter: v => (v > 0 ? v : '') }}>
+                  {serie.map(f => <Cell key={f.fecha} fill={f.fecha === hoy ? '#f59e0b' : '#3b82f6'} />)}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+
+        <div className="dash-card">
+          <Encabezado titulo="Carga de datos" sub={`Reservas de los últimos ${DIAS_CARGA} días`} />
+          <div className="mt-2">
+            <Barra etiqueta="Con valor de venta" valor={conValor} total={recientesOtros.length} color={pct(conValor, recientesOtros.length) >= 80 ? '#10b981' : '#f59e0b'}
+              nota="Traslados y otros paseos (los 3 principales traen precio fijo)" />
+            <Barra etiqueta="Con saldo anotado" valor={conSaldo} total={recientes.length} color={pct(conSaldo, recientes.length) >= 80 ? '#10b981' : '#ef4444'}
+              nota="Todas las reservas" />
+          </div>
+        </div>
+
+        <div className="dash-card">
+          <Encabezado titulo="Anfitriona" sub="Seguimiento de clientes con vuelo"
+            derecha={<Link to="/admin/leads/anfitriona" className="text-xs font-semibold text-brand-600 hover:underline dark:text-zinc-200">Ver tablero</Link>} />
+          <div className="mt-4 grid grid-cols-3 gap-2.5">
+            <Numerito valor={fmt(tareasVencidas)} etiqueta="Tareas vencidas" tono={tareasVencidas > 0 ? 'rojo' : 'verde'} />
+            <Numerito valor={fmt(enDestino)} etiqueta="En destino" />
+            <Numerito valor={fmt(enRetorno)} etiqueta="En retorno" />
+          </div>
+        </div>
+      </div>
+
+      {/* Atención al cliente */}
+      <div className="grid items-start gap-4 lg:grid-cols-2 md:gap-5">
+        <TarjetaSinResponder datos={metricas.datos} cargando={metricas.cargando} />
+        <TarjetaTiempoRespuesta datos={metricas.datos} cargando={metricas.cargando} periodo={periodo} />
+      </div>
+      <div className="grid gap-4 xl:grid-cols-[1.5fr_1fr] md:gap-5">
+        <TarjetaActividad metricas={metricas} periodo={periodo} setPeriodo={setPeriodo} />
         <TarjetaGasto
           datos={metricas.datos}
           cargando={metricas.cargando}

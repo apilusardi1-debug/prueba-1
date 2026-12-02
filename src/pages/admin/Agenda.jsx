@@ -932,9 +932,18 @@ function ModalPasajeros({ salida, choferes, guias, asignaciones, guiaAsignacione
     setReenviando(false)
   }
 
-  async function cerrarOperacion() {
-    // Una operación cerrada no se vuelve a cerrar: reenviaría los avisos a todos
-    if (operacionCerrada || !listoParaCerrar || !guiaAsignado) return
+  // Volver a cerrar una operación ya cerrada (2026-12-02): reemplaza los avisos de guía y choferes por los
+  // nuevos (pierden el "Recebido") y, si se elige, reenvía el mensaje a los clientes (les llega otra vez).
+  function volverACerrar() {
+    if (enviando || !listoParaCerrar || !guiaAsignado) return
+    if (!window.confirm('¿Volver a cerrar esta operación?\n\nSe reemplazan los avisos del guía y de los choferes por los nuevos, y se pierde su "Recebido".')) return
+    const clientes = window.confirm(`¿Reenviar también el mensaje a los ${pasajeros.length} clientes?\n\nAceptar: sí, les llega otra vez.\nCancelar: solo se actualizan guía y choferes.`)
+    cerrarOperacion({ reabrir: true, clientes })
+  }
+
+  async function cerrarOperacion({ reabrir = false, clientes = true } = {}) {
+    // Una operación cerrada no se vuelve a cerrar salvo que se pida: reenviaría los avisos a todos
+    if ((operacionCerrada && !reabrir) || !listoParaCerrar || !guiaAsignado) return
     setEnviando(true)
     setResultados(null)
     const logs = []
@@ -1028,7 +1037,7 @@ function ModalPasajeros({ salida, choferes, guias, asignaciones, guiaAsignacione
       // Mensaje al CLIENTE: por el número del CRM (plantilla aviso_excursion_cliente), queda en su chat
       // asignado a quien lleva Paseos. Solo sale el día antes del paseo y con todos los datos: si no,
       // no se manda y se avisa qué falta (los avisos de guía y chofer ya quedaron guardados).
-      logs.push(...await enviarAvisosClientes(pasajeros))
+      if (clientes) logs.push(...await enviarAvisosClientes(pasajeros))
     } catch (err) {
       logs.push({ destino: 'Error inesperado', phone: '—', ok: false, error: err.message })
     }
@@ -1234,13 +1243,20 @@ function ModalPasajeros({ salida, choferes, guias, asignaciones, guiaAsignacione
                 <p className="text-orange-500 dark:text-orange-400 text-xs"><IcTxt n="alert" />Hay choferes sin WhatsApp guardado</p>
               )}
             </div>
-            <button onClick={cerrarOperacion} disabled={!listoParaCerrar || enviando || operacionCerrada || estadoAvisos === null}
+            <div className="flex flex-col items-end gap-1">
+            <button onClick={() => cerrarOperacion()} disabled={!listoParaCerrar || enviando || operacionCerrada || estadoAvisos === null}
               className={`flex items-center gap-2 text-sm font-semibold px-5 py-2.5 rounded-xl transition-colors ${
                 operacionCerrada ? 'bg-green-100 dark:bg-green-950/40 text-green-700 dark:text-green-400 cursor-default'
                   : listoParaCerrar && !enviando && estadoAvisos !== null ? 'bg-green-500 hover:bg-green-600 text-white' : 'bg-gray-100 dark:bg-zinc-800 text-gray-400 dark:text-zinc-600 cursor-not-allowed'
               }`}>
               {enviando ? 'Enviando...' : operacionCerrada ? 'Operación cerrada' : 'Cerrar operación'}
             </button>
+            {operacionCerrada && !enviando && listoParaCerrar && guiaAsignado && (
+              <button type="button" onClick={volverACerrar} className="text-xs font-semibold text-gray-500 dark:text-zinc-400 underline hover:text-gray-700 dark:hover:text-zinc-200">
+                Volver a cerrar
+              </button>
+            )}
+            </div>
           </div>
         )}
       </div>

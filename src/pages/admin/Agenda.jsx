@@ -10,6 +10,7 @@ import { renderTemplate, TEMPLATE_BODIES, PLANTILLA_AVISO_EXCURSION } from '../.
 import Ic, { IcGrande, IcTxt } from '../../components/admin/dashboard/Ic.jsx'
 import { nombrePaseo, claveTexto, saldoDe, formatMonto } from '../../lib/reservasPlanilla.js'
 import { horaDeReserva, tipoHorario } from '../../lib/horarios.js'
+import { cargarHorariosCatamaran } from '../../lib/horariosCatamaran.js'
 import { infoEstado, hoyReservas } from '../../lib/estadosReserva.js'
 import OperacionesDelDia from '../../components/admin/OperacionesDelDia.jsx'
 
@@ -144,7 +145,7 @@ function paseoParaHorario(excursion) {
   return excursion?.excursionId ? { horario_tipo: excursion.horario_tipo, hora_salida: excursion.hora_salida } : null
 }
 function horaDePasajero(r, excursion) {
-  return horaDeReserva({ hora_recogida: r.horaRecogida }, paseoParaHorario(excursion))
+  return horaDeReserva({ hora_recogida: r.horaRecogida, fecha: r.fecha }, paseoParaHorario(excursion))
 }
 const esHorarioFijo = (excursion) => tipoHorario(paseoParaHorario(excursion)) === 'fijo'
 
@@ -239,6 +240,7 @@ export default function Agenda() {
       reservasApi.getAll(),
       costosExcursionApi.getAll(),
       excursionesApi.getAll(),
+      cargarHorariosCatamaran(),
     ]).then(([ch, gu, res, co, ex]) => {
       if (!ch.error) setChoferes((ch.data || []).filter((c) => c.activo))
       if (!gu.error) setGuias(gu.data || [])

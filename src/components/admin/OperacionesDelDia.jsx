@@ -8,7 +8,8 @@
 import { useState, useEffect } from 'react'
 import { supabase, reservasApi, excursionesApi } from '../../lib/supabase.js'
 import { hoyISO } from '../../lib/embudo.js'
-import { hora24, tipoHorario } from '../../lib/horarios.js'
+import { hora24, tipoHorario, horaDeReserva } from '../../lib/horarios.js'
+import { cargarHorariosCatamaran } from '../../lib/horariosCatamaran.js'
 import Ic from './dashboard/Ic.jsx'
 
 const ETIQUETA = 'text-[11px] font-semibold uppercase tracking-wider text-gray-500 dark:text-zinc-500'
@@ -49,6 +50,7 @@ export default function OperacionesDelDia() {
         .select('id, excursion_id, fecha, cerrada_at, excursiones(nombre, hora_salida), guias(nombre), operaciones_avisos(id, destinatario, leido_at, confirmado_at, choferes(nombre), guias(nombre))')
         .eq('fecha', hoy),
       excursionesApi.getAll(),
+      cargarHorariosCatamaran(),
     ]).then(([res, ops, exc]) => {
       if (res?.error || ops?.error) setError('No se pudieron cargar todas las actividades de hoy. Recargá la página.')
       const reservas = (res?.data || []).filter(r => r.fecha === hoy && r.estado !== 'cancelada')
@@ -67,7 +69,7 @@ export default function OperacionesDelDia() {
           // Paseo de horario variable: la primera recogida cargada en las reservas de hoy (si no hay, queda vacío)
           hora: tipoHorario(excursion) === 'fijo'
             ? (op?.excursiones?.hora_salida || excursion?.hora_salida || '')
-            : (clientes.map(r => hora24(r.hora_recogida)).filter(Boolean).sort()[0] || ''),
+            : (clientes.map(r => horaDeReserva(r, excursion)).filter(Boolean).sort()[0] || ''),
           op,
           clientes,
           personas: clientes.reduce((s, r) => s + (r.personas || 0), 0),

@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../../lib/supabase.js'
 import { claveTexto } from '../../lib/reservasPlanilla.js'
-import { hora24, necesitaHoraPropia } from '../../lib/horarios.js'
+import { hora24, necesitaHoraPropia, tipoHorario, horaDeReserva } from '../../lib/horarios.js'
+import { cargarHorariosCatamaran } from '../../lib/horariosCatamaran.js'
 import { ESTADO_INICIAL, opcionesEstado } from '../../lib/estadosReserva.js'
 
 // Alta y edición de una reserva con los mismos campos que la planilla de Excel del
@@ -40,6 +41,9 @@ export default function ModalReservaPlanilla({ reserva, excursiones, sugerencias
   const [error, setError] = useState('')
   // Hospedajes del catálogo para autocompletar; si el hotel no está, se escribe a mano igual
   const [hospedajes, setHospedajes] = useState([])
+  // La hora de Maragogi sale de la tabla del catamarán: se vuelve a dibujar cuando llega
+  const [, setTablaCatamaran] = useState(0)
+  useEffect(() => { cargarHorariosCatamaran().then(() => setTablaCatamaran(n => n + 1)) }, [])
   useEffect(() => {
     let vivo = true
     ;(async () => {
@@ -110,8 +114,11 @@ export default function ModalReservaPlanilla({ reserva, excursiones, sugerencias
   // Traslados y paseos de horario variable: la hora de recogida se carga acá. Si el paseo es fijo, ya
   // sale a su hora y este campo solo sirve para una reserva que sale distinto.
   const paseoElegido = excursiones.find(x => claveTexto(x.nombre) === claveTexto(form.paseo))
-  const horaPropia = necesitaHoraPropia(paseoElegido)
+  const horaPropia = necesitaHoraPropia(paseoElegido, form.fecha)
+  const horaCatamaran = tipoHorario(paseoElegido) === 'catamaran' ? horaDeReserva({ fecha: form.fecha }, paseoElegido) : ''
   const ayudaHora = !form.paseo.trim() ? ''
+    : horaCatamaran ? `Según la tabla del catamarán, este día se busca a las ${horaCatamaran}. Completala solo si esta reserva sale a otra hora.`
+    : tipoHorario(paseoElegido) === 'catamaran' ? 'Este día no figura en la tabla del catamarán: cargá la hora acá para que salga en la Agenda y en los avisos.'
     : horaPropia ? 'Este paseo no tiene hora fija: cargala acá para que salga en la Agenda y en los avisos.'
     : `Este paseo sale siempre a las ${hora24(paseoElegido?.hora_salida) || '—'}. Completala solo si esta reserva sale a otra hora.`
 

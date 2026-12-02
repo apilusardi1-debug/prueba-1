@@ -6,6 +6,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { reservasApi, excursionesApi, operacionesApi, choferesApi, guiasApi } from './supabase.js'
 import { useSincronizado } from './useSincronizado.js'
 import { calcularAlertas, cargarConfigAlertas, configCompleta, hoyBrasil } from './alertas.js'
+import { cargarHorariosCatamaran } from './horariosCatamaran.js'
 import { sonar, mostrarNotificacion, parpadearTitulo, tienePestanaEnfoque } from './avisosMensajes.js'
 
 const CLAVE_SONIDO = 'alertas_sonido'
@@ -39,7 +40,7 @@ export function AlertasProvider({ habilitado, navigate, children }) {
     try {
       const [res, exc, ops, cho, gui, cfg] = await Promise.all([
         reservasApi.getEnCursoDesde(hoy), excursionesApi.getAll(), operacionesApi.getDesde(hoy),
-        choferesApi.getAll(), guiasApi.getAll(), cargarConfigAlertas(),
+        choferesApi.getAll(), guiasApi.getAll(), cargarConfigAlertas(), cargarHorariosCatamaran(),
       ])
       // Si no se pudieron leer las reservas no se muestra nada (mejor ninguna alerta que alertas falsas)
       if (res?.error || !Array.isArray(res?.data)) { setError(true); return }

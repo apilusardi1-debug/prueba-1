@@ -11,7 +11,7 @@ export const MENSAJES_OPERACION = {
   operacion_chofer: {
     nombre: 'Aviso al chofer',
     descripcion: 'Se manda a cada chofer al cerrar la operación, solo con sus pasajeros.',
-    texto: '🗺 *{excursion}*\n📅 {fecha}\n🕐 SAÍDA: {salida}\n\n*Seus passageiros:*\n\n{pasajeros}\n\nQualquer dúvida sobre a operação, fale com o guia *{guia}* 📱 +{guia_whatsapp}',
+    texto: '🗺 *{excursion}*\n📅 {fecha}\n🕐 SAÍDA: {salida}\n🧭 Guia: *{guia}* 📱 +{guia_whatsapp}\n\n*Seus passageiros:*\n\n{pasajeros}',
     variables: ['excursion', 'fecha', 'salida', 'pasajeros', 'guia', 'guia_whatsapp'],
   },
 }

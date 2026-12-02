@@ -865,8 +865,11 @@ function ModalPasajeros({ salida, choferes, guias, asignaciones, guiaAsignacione
     if (!r.clienteWhatsapp) faltan.push('WhatsApp del cliente')
     // Sin archivo de opcionales, el link lleva a la página del paseo en la web
     const link = excursion.opcionales_imagen || (excursion.excursionId ? `${SITIO}/excursiones/${excursion.excursionId}` : SITIO)
+    // El teléfono del chofer va junto a su nombre, con + y código de país: WhatsApp lo muestra tocable,
+    // igual que el del guía. Si no tiene teléfono cargado, queda solo el nombre.
+    const telChofer = telefonoInternacional(choferR?.whatsapp)
     const params = [
-      unaLinea(r.clienteNombre).split(' ')[0], excursion.nombre, choferR?.nombre, hora, r.hospedaje, guiaAsignado?.nombre, link, telGuia,
+      unaLinea(r.clienteNombre).split(' ')[0], excursion.nombre, choferR ? `${choferR.nombre}${telChofer ? ` (${telChofer})` : ''}` : '', hora, r.hospedaje, guiaAsignado?.nombre, link, telGuia,
     ].map(unaLinea)
     return { params, faltan }
   }

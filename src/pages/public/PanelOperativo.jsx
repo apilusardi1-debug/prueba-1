@@ -8,6 +8,7 @@ import { panelOperativoApi } from '../../lib/supabase.js'
 import { useSincronizado } from '../../lib/useSincronizado.js'
 import Ic, { IcGrande } from '../../components/admin/dashboard/Ic.jsx'
 import InstalarAppOperativo, { datosDelCelular, NOMBRE_APP } from '../../components/public/InstalarAppOperativo.jsx'
+import TextoConTelefonos from '../../components/public/TextoConTelefonos.jsx'
 
 const TABLA = { guia: 'guias', chofer: 'choferes' }
 const CAMPO = { guia: 'guia_id', chofer: 'chofer_id' }
@@ -35,7 +36,7 @@ function Aviso({ aviso, onConfirmar, cambiando }) {
         </span>
       </div>
 
-      <p className="whitespace-pre-wrap text-sm leading-relaxed text-zinc-200">{aviso.mensaje}</p>
+      <TextoConTelefonos texto={aviso.mensaje} className="whitespace-pre-wrap text-sm leading-relaxed text-zinc-200" />
 
       <div className="mt-4 space-y-2 border-t border-zinc-800 pt-3">
         <p className="text-[11px] font-semibold uppercase tracking-wide text-zinc-500">Mandar mensagem para os passageiros</p>

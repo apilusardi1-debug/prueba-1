@@ -453,11 +453,24 @@ export default function Leads({ embudo = 'paquetes' }) {
   // Etapas a mostrar y leads que pasan el filtro. "Activos" oculta las perdidas.
   const etapasVisibles = etapasEmbudo.filter(e => !soloActivos || e.tipo !== 'perdida')
   const textoBusqueda = busqueda.trim().toLowerCase()
+  // Si lo escrito es un teléfono (solo dígitos, con o sin "+", espacios, guiones o paréntesis) se compara
+  // contra los dígitos del WhatsApp del lead: "+54 9 11 5934-4903" encuentra al lead guardado como
+  // 5491159344903. Con 8 dígitos o más alcanza con que coincidan los últimos 8, así no importan el
+  // código de país ni el 9 de más o de menos.
+  const busquedaEsTelefono = /^[\d\s+()\-.]+$/.test(textoBusqueda)
+  const digitosBusqueda = textoBusqueda.replace(/\D/g, '')
+  const coincideTelefono = (tel) => {
+    if (!busquedaEsTelefono || digitosBusqueda.length < 3) return false
+    const digitos = String(tel || '').replace(/\D/g, '')
+    if (digitos.includes(digitosBusqueda)) return true
+    return digitosBusqueda.length >= 8 && digitos.includes(digitosBusqueda.slice(-8))
+  }
   const visibles = leads.filter(l => {
     const etapaLead = etapaDe(etapas, claveVisible(etapas, l.estado))
     if (embudoDeEtapa(etapaLead) !== embudo) return false
     if (soloActivos && etapaLead?.tipo === 'perdida') return false
     if (!textoBusqueda) return true
+    if (coincideTelefono(l.whatsapp)) return true
     return [l.nombre, l.whatsapp, l.notas, l.origen, etiquetaInteres(l), (l.etiquetas || []).join(' '), nombreUsuario(l.responsable_id)].some(v => String(v || '').toLowerCase().includes(textoBusqueda))
   })
   const totalValor = visibles.reduce((t, l) => t + (Number(l.valor) || 0), 0)

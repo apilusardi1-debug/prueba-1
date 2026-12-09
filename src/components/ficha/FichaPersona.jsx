@@ -711,6 +711,7 @@ export default function FichaPersona({ lead: leadInicial = null, cliente: client
                         <div><p className="text-[11px] text-gray-400 dark:text-zinc-500">Saldo</p><p className={`font-medium ${Number(v.saldo) > 0 ? 'text-red-500 dark:text-red-400' : 'text-green-600 dark:text-green-400'}`}>{formatMonto(v.saldo, v.moneda)}</p></div>
                         <div className="col-span-2 sm:col-span-4"><p className="text-[11px] text-gray-400 dark:text-zinc-500">Hospedaje</p><p className="text-gray-700 dark:text-zinc-300">{v.hospedaje || '—'}</p></div>
                         {v.observaciones && <div className="col-span-2 sm:col-span-4"><p className="text-[11px] text-gray-400 dark:text-zinc-500">Observaciones</p><p className="text-gray-700 dark:text-zinc-300">{v.observaciones}</p></div>}
+                        {v.info_extra && <div className="col-span-2 sm:col-span-4"><p className="text-[11px] text-gray-400 dark:text-zinc-500">Información extra</p><p className="text-gray-700 dark:text-zinc-300">{v.info_extra}</p></div>}
                         {v.detalles_url && <a href={v.detalles_url} target="_blank" rel="noopener noreferrer" className="col-span-2 text-xs font-medium text-brand-600 hover:underline dark:text-brand-400">Detalles y servicios (Canva)</a>}
                         <div className="col-span-2 flex items-center gap-3 sm:col-span-4">
                           {v.sin_vuelos && <span className="rounded-full border border-gray-200 px-2 py-0.5 text-[11px] font-medium text-gray-600 dark:border-white/10 dark:text-zinc-300">Solo hospedaje, sin vuelos</span>}
@@ -815,6 +816,7 @@ export default function FichaPersona({ lead: leadInicial = null, cliente: client
                                 </p>
                                 {textoGrupo(r) && <p className="mt-0.5 text-xs text-gray-500 dark:text-zinc-500">{textoGrupo(r)}</p>}
                                 {r.hospedaje && <p className="mt-0.5 text-xs text-gray-500 dark:text-zinc-500"><IcTxt n="hotel" />{r.hospedaje}</p>}
+                                {r.notas && <p className="mt-0.5 whitespace-pre-line break-words text-xs text-gray-500 dark:text-zinc-500"><span className="font-medium text-gray-600 dark:text-zinc-400">Observaciones:</span> {r.notas}</p>}
                               </div>
                               <div className="shrink-0 text-right">
                                 <span className={`rounded-full border px-2 py-0.5 text-[11px] font-medium ${ESTADO_RESERVA[estado] || 'border-gray-100 bg-gray-50 text-gray-500 dark:border-white/10 dark:bg-zinc-800 dark:text-zinc-500'}`}>

@@ -221,7 +221,7 @@ function IconCalendario() {
 export default function Agenda() {
   const [searchParams] = useSearchParams()
   const fechaParam = searchParams.get('fecha')
-  // ?vista=en-curso abre directo "En curso" (las actividades de hoy, cerradas o no)
+  // ?vista=en-curso abre directo "Por día" (arranca en hoy y deja ir a días anteriores)
   const [vista, setVista] = useState(fechaParam ? 'calendario' : searchParams.get('vista') === 'en-curso' ? 'en_curso' : 'tabla')
   const [choferes, setChoferes] = useState([])
   const [guias, setGuias] = useState([])
@@ -336,7 +336,7 @@ export default function Agenda() {
                   : 'text-gray-500 dark:text-zinc-500 hover:text-gray-700 dark:hover:text-zinc-300'
               }`}
             >
-              <Ic n="car" className="h-4 w-4" /> En curso
+              <Ic n="car" className="h-4 w-4" /> Por día
             </button>
           </div>
 

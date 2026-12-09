@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { viajesPaquetesApi, leadsApi, clientesApi } from '../../../lib/supabase.js'
 import FichaPersona from '../../../components/ficha/FichaPersona.jsx'
+import ModalViaje from '../../../components/admin/ModalViaje.jsx'
 import { rutaChatCrm } from '../../../lib/chatCrm.js'
 import { confirmar } from '../../../components/ui/Avisos.jsx'
 import { IcGrande } from '../../../components/admin/dashboard/Ic.jsx'
@@ -17,17 +18,6 @@ import { formatMonto, fechaCorta, claveTexto } from '../../../lib/reservasPlanil
 
 const hoy = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Recife' })
 const yaSeFue = (v) => (v.fecha_regreso || v.fecha_llegada || '9999') < hoy()
-
-const VACIO = {
-  hora_llegada: '', fecha_llegada: '', cliente_nombre: '', personas: '', hospedaje: '',
-  fecha_regreso: '', hora_regreso: '', saldo: '', moneda: 'BRL', llave_pix: '',
-  observaciones: '', contacto_hospedaje: '', detalles_texto: '', detalles_url: '',
-  cliente_contacto: '', info_extra: '',
-}
-
-const INPUT = 'w-full border border-gray-200 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-400'
-const LABEL = 'block text-xs font-medium text-gray-600 dark:text-zinc-400 mb-1'
-const aNumero = (v) => (String(v ?? '').trim() === '' ? null : Number(String(v).replace(',', '.')))
 
 // Número de un contacto escrito a mano ("+54 9 11 6978-5885"); con más de un número
 // ("Carolina: +54… | Julieta: +34…") o sin número, null
@@ -259,85 +249,6 @@ export default function PlanillaViajes() {
       {editando && (
         <ModalViaje viaje={editando === 'nuevo' ? null : editando} onGuardar={guardar} onCerrar={() => setEditando(null)} />
       )}
-    </div>
-  )
-}
-
-function ModalViaje({ viaje, onGuardar, onCerrar }) {
-  const [form, setForm] = useState(() => viaje
-    ? Object.fromEntries(Object.keys(VACIO).map(k => [k, viaje[k] == null ? VACIO[k] : String(viaje[k])]))
-    : { ...VACIO })
-  const [guardando, setGuardando] = useState(false)
-  const [error, setError] = useState('')
-  const set = (k, v) => { setForm(p => ({ ...p, [k]: v })); setError('') }
-
-  async function guardar(e) {
-    e.preventDefault()
-    const falta = !form.cliente_nombre.trim() ? 'Falta el nombre del cliente.'
-      : !form.fecha_llegada ? 'Falta la fecha de viaje.'
-      : form.fecha_regreso && form.fecha_regreso < form.fecha_llegada ? 'La fecha de regreso es anterior a la de viaje.'
-      : [form.saldo, form.personas].some(v => String(v).trim() && Number.isNaN(aNumero(v))) ? 'Revisá la cantidad y el saldo: solo números.'
-      : null
-    if (falta) { setError(falta); return }
-    const datos = Object.fromEntries(Object.entries(form).map(([k, v]) => [k, String(v).trim() === '' ? null : String(v).trim()]))
-    datos.saldo = aNumero(form.saldo)
-    datos.personas = form.personas ? parseInt(form.personas, 10) : null
-    datos.moneda = form.moneda || 'BRL'
-    setGuardando(true)
-    const err = await onGuardar(datos)
-    setGuardando(false)
-    if (err) setError(err)
-  }
-
-  const campo = (k, label, props = {}) => (
-    <div className={props.ancho ? 'sm:col-span-2' : ''}>
-      <label className={LABEL}>{label}</label>
-      {props.area
-        ? <textarea rows={3} value={form[k]} onChange={e => set(k, e.target.value)} className={INPUT} />
-        : <input type={props.type || 'text'} value={form[k]} onChange={e => set(k, e.target.value)} placeholder={props.placeholder} inputMode={props.inputMode} className={INPUT} />}
-    </div>
-  )
-
-  return (
-    <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4" onClick={onCerrar}>
-      <form onSubmit={guardar} onClick={e => e.stopPropagation()}
-        className="bg-white dark:bg-zinc-900 rounded-2xl shadow-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6">
-        <h2 className="text-lg font-bold text-gray-900 dark:text-zinc-100 mb-4">{viaje ? 'Editar viaje' : 'Nuevo viaje'}</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          {campo('cliente_nombre', 'Nombre del cliente', { ancho: true })}
-          {campo('fecha_llegada', 'Fecha de viaje', { type: 'date' })}
-          {campo('hora_llegada', 'Hora de llegada', { placeholder: '09:55' })}
-          {campo('fecha_regreso', 'Fecha de regreso', { type: 'date' })}
-          {campo('hora_regreso', 'Hora de regreso', { placeholder: '11:00' })}
-          {campo('personas', 'Cantidad de personas', { inputMode: 'numeric' })}
-          <div>
-            <label className={LABEL}>Saldo</label>
-            <div className="flex gap-2">
-              <select value={form.moneda} onChange={e => set('moneda', e.target.value)} className={INPUT + ' w-24'}>
-                <option value="BRL">R$</option>
-                <option value="USD">US$</option>
-              </select>
-              <input value={form.saldo} onChange={e => set('saldo', e.target.value)} inputMode="decimal" className={INPUT} />
-            </div>
-          </div>
-          {campo('hospedaje', 'Hospedaje', { ancho: true })}
-          {campo('llave_pix', 'Llave PIX', { ancho: true, placeholder: 'A quién se le paga el hospedaje' })}
-          {campo('contacto_hospedaje', 'Contacto del hospedaje')}
-          {campo('cliente_contacto', 'Contacto del cliente')}
-          {campo('detalles_texto', 'Detalles y servicios (nombre)')}
-          {campo('detalles_url', 'Detalles y servicios (link)', { placeholder: 'https://canva.link/…' })}
-          {campo('observaciones', 'Observaciones', { ancho: true, area: true })}
-          {campo('info_extra', 'Información extra', { ancho: true })}
-        </div>
-        {error && <p className="mt-3 text-sm text-red-600 dark:text-red-400">{error}</p>}
-        <div className="flex justify-end gap-2 mt-5">
-          <button type="button" onClick={onCerrar} className="text-sm px-4 py-2 rounded-xl text-gray-600 dark:text-zinc-300 hover:bg-gray-100 dark:hover:bg-zinc-800">Cancelar</button>
-          <button type="submit" disabled={guardando}
-            className="text-sm font-semibold px-4 py-2 rounded-xl text-white dark:text-zinc-900 bg-brand-600 dark:bg-zinc-100 hover:bg-brand-700 dark:hover:bg-zinc-200 disabled:opacity-50">
-            {guardando ? 'Guardando…' : 'Guardar'}
-          </button>
-        </div>
-      </form>
     </div>
   )
 }

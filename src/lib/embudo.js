@@ -47,6 +47,7 @@ export const NOTAS_TAREA_ANFITRIONA = [
   'Pedir el pago del saldo pendiente',
   'Check in de vuelos + enviar checklist',
   'Check in de vuelos',
+  'Confirmar que el saldo esté pago (llegada en 48 hs)',
 ]
 
 export function hoyISO() {

@@ -13,6 +13,7 @@ const hoy = () => new Date().toISOString().slice(0, 10)
 
 const VACIA = {
   fecha_venta: '', cliente_nombre: '', cliente_whatsapp: '', personas: 1,
+  adultos: '', menores: '', bebes: '', edades_menores: '',
   paseo: '', fecha: '', hora_recogida: '', sin_traslado: false,
   total: '', sena: '', saldo_cliente: '', moneda: 'BRL',
   chofer_texto: '', comision_chofer: '', hospedaje: '', vendedor_texto: '',
@@ -43,6 +44,12 @@ export default function ModalReservaPlanilla({ reserva, excursiones, sugerencias
   } : { ...VACIA, fecha_venta: hoy() })
   // El saldo se calcula solo (venta − seña) hasta que alguien lo escribe a mano
   const [saldoManual, setSaldoManual] = useState(!!reserva && reserva.saldo_cliente != null)
+  // La cantidad se completa sola con adultos + menores hasta que alguien la escribe a mano
+  const [cantidadManual, setCantidadManual] = useState(() => {
+    if (!reserva) return false
+    const suma = (Number(reserva.adultos) || 0) + (Number(reserva.menores) || 0)
+    return suma === 0 || Number(reserva.personas) !== suma
+  })
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState('')
   // Hospedajes del catálogo para autocompletar; si el hotel no está, se escribe a mano igual
@@ -70,7 +77,11 @@ export default function ModalReservaPlanilla({ reserva, excursiones, sugerencias
     if (['total', 'sena', 'hora_recogida'].includes(k)) tocados.current.add(k)
     setForm(p => {
       const n = { ...p, [k]: v }
-      if (!reserva && (k === 'paseo' || k === 'personas')) {
+      if (!cantidadManual && (k === 'adultos' || k === 'menores')) {
+        const suma = (parseInt(n.adultos, 10) || 0) + (parseInt(n.menores, 10) || 0)
+        if (suma > 0) n.personas = String(suma)
+      }
+      if (!reserva && (k === 'paseo' || k === 'personas' || k === 'adultos' || k === 'menores')) {
         const d = DEFECTOS[claveTexto(n.paseo)]
         const cant = Math.max(parseInt(n.personas, 10) || 1, 1)
         if (d) {
@@ -86,7 +97,7 @@ export default function ModalReservaPlanilla({ reserva, excursiones, sugerencias
           conDefecto.current = false
         }
       }
-      if (!saldoManual && ['total', 'sena', 'paseo', 'personas'].includes(k)) {
+      if (!saldoManual && ['total', 'sena', 'paseo', 'personas', 'adultos', 'menores'].includes(k)) {
         const t = aNumero(n.total), s = aNumero(n.sena)
         n.saldo_cliente = t == null ? '' : String(Math.max(t - (s || 0), 0))
       }
@@ -107,7 +118,16 @@ export default function ModalReservaPlanilla({ reserva, excursiones, sugerencias
 
     // Si el paseo es uno del catálogo, queda vinculado (Agenda, costos operativos)
     const exc = excursiones.find(x => claveTexto(x.nombre) === claveTexto(form.paseo))
+    // Composición del grupo: solo se manda lo que tiene valor (o lo que la reserva ya tenía), así guardar
+    // no falla en una base que todavía no tiene las columnas (migración 20261209100000)
+    const entero = (v) => (String(v).trim() === '' ? null : parseInt(v, 10))
+    const grupo = {}
+    for (const k of ['adultos', 'menores', 'bebes']) {
+      if (String(form[k]).trim() !== '' || reserva?.[k] != null) grupo[k] = entero(form[k])
+    }
+    if (form.edades_menores.trim() || reserva?.edades_menores) grupo.edades_menores = form.edades_menores.trim() || null
     const datos = {
+      ...grupo,
       fecha_venta: form.fecha_venta || null,
       cliente_nombre: form.cliente_nombre.trim(),
       cliente_whatsapp: form.cliente_whatsapp.replace(/\D/g, '') || null,
@@ -158,7 +178,7 @@ export default function ModalReservaPlanilla({ reserva, excursiones, sugerencias
   )
 
   return (
-    <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center px-4" onClick={onCerrar}>
+    <div className="fixed inset-0 bg-black/50 z-[70] flex items-center justify-center px-4" onClick={onCerrar}>
       <form onSubmit={guardar} noValidate onClick={e => e.stopPropagation()}
         className="bg-white dark:bg-zinc-900 rounded-2xl shadow-xl dark:shadow-black/40 w-full max-w-2xl max-h-[92vh] flex flex-col">
         <div className="px-6 pt-5 pb-3 flex items-center justify-between">
@@ -173,7 +193,19 @@ export default function ModalReservaPlanilla({ reserva, excursiones, sugerencias
           {Campo({ label: 'Contacto (WhatsApp)', k: 'cliente_whatsapp', inputMode: 'tel', placeholder: 'Ej: 5491155555555' })}
           <div className="sm:col-span-2 grid grid-cols-[1fr_96px] gap-3">
             {Campo({ label: 'Paseo *', k: 'paseo', lista: 'sug-paseos', placeholder: 'Ej: Maragogi, Traslado Porto → Aeropuerto Recife' })}
-            {Campo({ label: 'Cantidad *', k: 'personas', type: 'number', min: 1 })}
+            <label className="block">
+              <span className={LABEL}>Cantidad *</span>
+              <input type="number" min={1} value={form.personas}
+                onChange={e => { setCantidadManual(true); set('personas', e.target.value) }} className={INPUT} />
+            </label>
+          </div>
+          <div className="sm:col-span-2 grid grid-cols-3 gap-3">
+            {Campo({ label: 'Adultos', k: 'adultos', type: 'number', min: 0 })}
+            {Campo({ label: 'Menores', k: 'menores', type: 'number', min: 0 })}
+            {Campo({ label: 'Bebés', k: 'bebes', type: 'number', min: 0 })}
+          </div>
+          <div className="sm:col-span-2">
+            {Campo({ label: 'Edad de cada menor', k: 'edades_menores', placeholder: 'Ej: 5, 9 (los bebés se cuentan aparte)' })}
           </div>
           <label className="sm:col-span-2 block">
             <span className={LABEL}>Hora de recogida</span>

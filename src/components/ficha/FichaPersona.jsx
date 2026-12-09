@@ -18,6 +18,9 @@ import { SeccionSaldos, SeccionHospedajes } from '../leads/AnfitrionaDatos.jsx'
 import { RAZONES_PERDIDA, CampoInteres, CampoEtiquetas, OpcionesEtapas, formatoReales } from '../leads/CamposLead.jsx'
 import ModalRegistrarPago from '../ui/ModalRegistrarPago.jsx'
 import ModalReservaCliente from './ModalReservaCliente.jsx'
+import ModalReservaPlanilla from '../admin/ModalReservaPlanilla.jsx'
+import ModalViaje from '../admin/ModalViaje.jsx'
+import { excursionesApi, choferesApi } from '../../lib/supabase.js'
 import Ic, { IcTxt } from '../admin/dashboard/Ic.jsx'
 import { avisar, confirmar } from '../ui/Avisos.jsx'
 import { formatMonto, fechaCorta, nombrePaseo, saldoDe } from '../../lib/reservasPlanilla.js'
@@ -84,6 +87,7 @@ async function buscarPorTelefono(buscar, tel) {
 // Fechas de vuelo que se piden para un lead de Anfitriona (mismas reglas que la ficha anterior)
 function faltantesDeVuelos(f) {
   const faltan = []
+  if (f.sin_vuelos) return faltan // venta de solo hospedaje: no hay vuelos que cargar
   if (!f.fecha_vuelo_ida) faltan.push('fecha del vuelo de ida')
   if (!f.fecha_vuelo_vuelta) faltan.push('fecha del vuelo de vuelta')
   if (f.vuelo_interno === 'recife_noronha') {
@@ -100,7 +104,21 @@ function vuelosDe(lead) {
     vuelo_interno: lead?.vuelo_interno === 'recife_noronha' ? 'recife_noronha' : '',
     fecha_vuelo_interno_ida: lead?.fecha_vuelo_interno_ida || '',
     fecha_vuelo_interno_vuelta: lead?.fecha_vuelo_interno_vuelta || '',
+    sin_vuelos: !!lead?.sin_vuelos,
   }
+}
+
+// "2 adultos · 1 menor (5 años) · 1 bebé" a partir de la composición cargada (viaje o reserva)
+function textoGrupo(x) {
+  const a = Number(x?.adultos) || 0, m = Number(x?.menores) || 0, b = Number(x?.bebes) || 0
+  const partes = []
+  if (a) partes.push(`${a} ${a === 1 ? 'adulto' : 'adultos'}`)
+  if (m) {
+    const e = String(x.edades_menores || '').trim()
+    partes.push(`${m} ${m === 1 ? 'menor' : 'menores'}${e ? ` (${/[a-záéíóú]/i.test(e) ? e : `${e} años`})` : ''}`)
+  }
+  if (b) partes.push(`${b} ${b === 1 ? 'bebé' : 'bebés'}`)
+  return partes.join(' · ')
 }
 
 export default function FichaPersona({ lead: leadInicial = null, cliente: clienteInicial = null, onCerrar, onLeadActualizado, onClienteActualizado, sugerenciasEtiquetas = [] }) {
@@ -134,6 +152,9 @@ export default function FichaPersona({ lead: leadInicial = null, cliente: client
   const [modalReserva, setModalReserva] = useState(false)
   const [pagandoReserva, setPagandoReserva] = useState(null)
   const [creandoLead, setCreandoLead] = useState(false)
+  const [editandoReserva, setEditandoReserva] = useState(null) // reserva abierta en el formulario completo
+  const [editandoViaje, setEditandoViaje] = useState(null)
+  const [catalogoEdicion, setCatalogoEdicion] = useState({ excursiones: [], choferes: [] })
 
   const whatsapp = soloDigitos(lead?.whatsapp || cliente?.whatsapp)
   const nombre = lead?.nombre || cliente?.nombre || 'Sin nombre'
@@ -293,7 +314,7 @@ export default function FichaPersona({ lead: leadInicial = null, cliente: client
     if (!lead || !clave || clave === lead.estado) return
     const destino = etapaDe(etapas, clave)
     const enAnfitriona = embudoDeEtapa(etapa) === 'anfitriona'
-    if (enAnfitriona && clave !== 'anfitriona_perdido' && !lead.fecha_vuelo_ida) {
+    if (enAnfitriona && clave !== 'anfitriona_perdido' && !lead.fecha_vuelo_ida && !lead.sin_vuelos) {
       return avisar('Cargá la fecha del vuelo de ida antes de mover este lead a otra etapa de Anfitriona.')
     }
     if (embudoDeEtapa(destino) === 'anfitriona' && destino?.tipo !== 'perdida') {
@@ -345,17 +366,32 @@ export default function FichaPersona({ lead: leadInicial = null, cliente: client
     }
     setGuardandoVuelos(true)
     const interno = vuelos.vuelo_interno === 'recife_noronha'
+    const cambioSinVuelos = !!vuelos.sin_vuelos !== !!lead.sin_vuelos
     const { error } = await leadsApi.update(lead.id, {
-      fecha_vuelo_ida: vuelos.fecha_vuelo_ida || null,
-      fecha_vuelo_vuelta: vuelos.fecha_vuelo_vuelta || null,
-      vuelo_interno: interno ? 'recife_noronha' : null,
-      fecha_vuelo_interno_ida: interno ? vuelos.fecha_vuelo_interno_ida || null : null,
-      fecha_vuelo_interno_vuelta: interno ? vuelos.fecha_vuelo_interno_vuelta || null : null,
+      // Solo se manda si cambió: así guardar no depende de que la columna exista
+      ...(cambioSinVuelos ? { sin_vuelos: !!vuelos.sin_vuelos } : {}),
+      // Venta de solo hospedaje: no se tocan las fechas que ya tenía
+      ...(vuelos.sin_vuelos ? {} : {
+        fecha_vuelo_ida: vuelos.fecha_vuelo_ida || null,
+        fecha_vuelo_vuelta: vuelos.fecha_vuelo_vuelta || null,
+        vuelo_interno: interno ? 'recife_noronha' : null,
+        fecha_vuelo_interno_ida: interno ? vuelos.fecha_vuelo_interno_ida || null : null,
+        fecha_vuelo_interno_vuelta: interno ? vuelos.fecha_vuelo_interno_vuelta || null : null,
+      }),
     })
+    if (error) {
+      setGuardandoVuelos(false)
+      return avisar('No se pudieron guardar los vuelos: ' + error.message)
+    }
+    // Los viajes de paquete de esta persona llevan la misma marca (la planilla de viajes la muestra)
+    if (cambioSinVuelos) {
+      await Promise.all(viajes.filter(v => !!v.sin_vuelos !== !!vuelos.sin_vuelos).map(v => viajesPaquetesApi.update(v.id, { sin_vuelos: !!vuelos.sin_vuelos })))
+      const { data: via } = await viajesPaquetesApi.getByPersona(lead.id, cliente?.id)
+      if (via) setViajes(via)
+    }
     setGuardandoVuelos(false)
-    if (error) return avisar('No se pudieron guardar los vuelos: ' + error.message)
     await releerLead(lead.id) // las alarmas de vuelo las crea la base
-    avisar('Vuelos guardados.')
+    avisar(vuelos.sin_vuelos ? 'Guardado: venta de solo hospedaje, sin vuelos.' : 'Vuelos guardados.')
   }
 
   // ── Recordatorios ─────────────────────────────────────────────────────────────
@@ -400,6 +436,8 @@ export default function FichaPersona({ lead: leadInicial = null, cliente: client
       fecha: f.fecha || null,
       adultos: parseInt(f.adultos) || 0,
       menores: parseInt(f.menores) || 0,
+      ...(parseInt(f.bebes) > 0 ? { bebes: parseInt(f.bebes) } : {}),
+      ...(String(f.edades_menores || '').trim() ? { edades_menores: String(f.edades_menores).trim() } : {}),
       personas,
       hospedaje: f.hospedaje || null,
       ubicacion: f.hospedaje || null,
@@ -412,6 +450,31 @@ export default function FichaPersona({ lead: leadInicial = null, cliente: client
     const { data } = await reservasClienteApi.getByPersona(lead?.id, c.id, c.whatsapp)
     if (data) setReservas(data)
     setModalReserva(false)
+  }
+
+  // Editar una reserva con el mismo formulario completo de Reservas (paseos, traslados y paquetes sueltos)
+  async function abrirEditarReserva(r) {
+    if (!catalogoEdicion.excursiones.length) {
+      const [{ data: exc }, { data: cho }] = await Promise.all([excursionesApi.getAll(), choferesApi.getAll()])
+      setCatalogoEdicion({ excursiones: exc || [], choferes: cho || [] })
+    }
+    setEditandoReserva(r)
+  }
+  async function guardarReservaEditada(datos) {
+    const { error } = await reservasApi.update(editandoReserva.id, datos)
+    if (error) throw error
+    const { data } = await reservasClienteApi.getByPersona(lead?.id, cliente?.id, cliente?.whatsapp || lead?.whatsapp)
+    if (data) setReservas(data)
+    setEditandoReserva(null)
+  }
+  async function guardarViajeEditado(datos) {
+    const { error } = await viajesPaquetesApi.update(editandoViaje.id, datos)
+    if (error) return error.message
+    const { data } = await viajesPaquetesApi.getByPersona(lead?.id, cliente?.id)
+    if (data) setViajes(data)
+    if (lead) await releerLead(lead.id) // "Sin vuelos" y las fechas pasan al lead por la base
+    setEditandoViaje(null)
+    return null
   }
 
   // ── Notas: sueltas, del lead y/o del cliente (las mismas que se escriben en el chat del CRM) ──
@@ -644,11 +707,15 @@ export default function FichaPersona({ lead: leadInicial = null, cliente: client
                       <div key={v.id} className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-4">
                         <div><p className="text-[11px] text-gray-400 dark:text-zinc-500">Llega</p><p className="font-medium text-gray-900 dark:text-zinc-100">{fechaCorta(v.fecha_llegada)}{v.hora_llegada ? ` · ${v.hora_llegada}` : ''}</p></div>
                         <div><p className="text-[11px] text-gray-400 dark:text-zinc-500">Regresa</p><p className="font-medium text-gray-900 dark:text-zinc-100">{fechaCorta(v.fecha_regreso)}{v.hora_regreso ? ` · ${v.hora_regreso}` : ''}</p></div>
-                        <div><p className="text-[11px] text-gray-400 dark:text-zinc-500">Pasajeros</p><p className="font-medium text-gray-900 dark:text-zinc-100">{v.personas ?? '—'}</p></div>
+                        <div><p className="text-[11px] text-gray-400 dark:text-zinc-500">Pasajeros</p><p className="font-medium text-gray-900 dark:text-zinc-100">{v.personas ?? '—'}</p>{textoGrupo(v) && <p className="text-[11px] text-gray-500 dark:text-zinc-400">{textoGrupo(v)}</p>}</div>
                         <div><p className="text-[11px] text-gray-400 dark:text-zinc-500">Saldo</p><p className={`font-medium ${Number(v.saldo) > 0 ? 'text-red-500 dark:text-red-400' : 'text-green-600 dark:text-green-400'}`}>{formatMonto(v.saldo, v.moneda)}</p></div>
                         <div className="col-span-2 sm:col-span-4"><p className="text-[11px] text-gray-400 dark:text-zinc-500">Hospedaje</p><p className="text-gray-700 dark:text-zinc-300">{v.hospedaje || '—'}</p></div>
                         {v.observaciones && <div className="col-span-2 sm:col-span-4"><p className="text-[11px] text-gray-400 dark:text-zinc-500">Observaciones</p><p className="text-gray-700 dark:text-zinc-300">{v.observaciones}</p></div>}
                         {v.detalles_url && <a href={v.detalles_url} target="_blank" rel="noopener noreferrer" className="col-span-2 text-xs font-medium text-brand-600 hover:underline dark:text-brand-400">Detalles y servicios (Canva)</a>}
+                        <div className="col-span-2 flex items-center gap-3 sm:col-span-4">
+                          {v.sin_vuelos && <span className="rounded-full border border-gray-200 px-2 py-0.5 text-[11px] font-medium text-gray-600 dark:border-white/10 dark:text-zinc-300">Solo hospedaje, sin vuelos</span>}
+                          <button onClick={() => setEditandoViaje(v)} className={ENLACE}>Editar viaje</button>
+                        </div>
                       </div>
                     ))}
                   </section>
@@ -669,7 +736,15 @@ export default function FichaPersona({ lead: leadInicial = null, cliente: client
                   <div className="grid gap-3 xl:grid-cols-2">
                     <section className="dash-card space-y-3">
                       <p className={ETIQUETA}>Vuelos</p>
-                      <div className="grid grid-cols-2 gap-3">
+                      <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-zinc-300">
+                        <input type="checkbox" checked={!!vuelos.sin_vuelos} onChange={e => setVuelos(p => ({ ...p, sin_vuelos: e.target.checked }))}
+                          className="rounded border-gray-300 dark:border-zinc-600 text-brand-600 focus:ring-brand-400" />
+                        Venta solo de hospedaje, sin vuelos
+                      </label>
+                      {vuelos.sin_vuelos && (
+                        <p className="text-xs text-gray-500 dark:text-zinc-400">No se piden fechas de vuelo ni se crean las tareas de check in. Queda un único aviso 48 hs antes de la llegada para confirmar que el saldo esté pago.</p>
+                      )}
+                      <div className={`grid grid-cols-2 gap-3 ${vuelos.sin_vuelos ? 'hidden' : ''}`}>
                         <div>
                           <label htmlFor="ficha-vuelo-ida" className={`${ETIQUETA} mb-1 block normal-case tracking-normal`}>Vuelo de ida</label>
                           <input id="ficha-vuelo-ida" type="date" value={vuelos.fecha_vuelo_ida} onChange={e => setVuelos(p => ({ ...p, fecha_vuelo_ida: e.target.value }))} className={CAMPO} />
@@ -679,7 +754,7 @@ export default function FichaPersona({ lead: leadInicial = null, cliente: client
                           <input id="ficha-vuelo-vuelta" type="date" value={vuelos.fecha_vuelo_vuelta} onChange={e => setVuelos(p => ({ ...p, fecha_vuelo_vuelta: e.target.value }))} className={CAMPO} />
                         </div>
                       </div>
-                      {vuelos.vuelo_interno === 'recife_noronha' ? (
+                      {vuelos.sin_vuelos ? null : vuelos.vuelo_interno === 'recife_noronha' ? (
                         <div className="space-y-2">
                           <div className="flex items-center justify-between gap-3">
                             <p className={`${ETIQUETA} normal-case tracking-normal`}>Vuelo interno: Recife – Fernando de Noronha</p>
@@ -702,7 +777,7 @@ export default function FichaPersona({ lead: leadInicial = null, cliente: client
                         </div>
                       )}
                       <div className="flex items-center justify-between gap-3">
-                        <p className="text-[11px] text-gray-400 dark:text-zinc-500">Al guardar se crean las alarmas: saldo 45 días antes del vuelo de ida y check-in 48 hs antes de cada vuelo. La tarea de completar las fechas se cierra sola cuando están la ida y la vuelta (y las del vuelo interno, si lo agregaste).</p>
+                        <p className={`text-[11px] text-gray-400 dark:text-zinc-500 ${vuelos.sin_vuelos ? 'invisible' : ''}`}>Al guardar se crean las alarmas: saldo 45 días antes del vuelo de ida y check-in 48 hs antes de cada vuelo. La tarea de completar las fechas se cierra sola cuando están la ida y la vuelta (y las del vuelo interno, si lo agregaste).</p>
                         <button onClick={guardarVuelos} disabled={guardandoVuelos} className={`${BOTON_OSCURO} shrink-0`}>{guardandoVuelos ? 'Guardando...' : 'Guardar vuelos'}</button>
                       </div>
                     </section>
@@ -738,6 +813,7 @@ export default function FichaPersona({ lead: leadInicial = null, cliente: client
                                 <p className="mt-0.5 text-xs text-gray-500 dark:text-zinc-500">
                                   <IcTxt n="cal" />{fmtFecha(r.fecha)} · <IcTxt n="users" />{r.personas} {r.personas === 1 ? 'persona' : 'personas'}
                                 </p>
+                                {textoGrupo(r) && <p className="mt-0.5 text-xs text-gray-500 dark:text-zinc-500">{textoGrupo(r)}</p>}
                                 {r.hospedaje && <p className="mt-0.5 text-xs text-gray-500 dark:text-zinc-500"><IcTxt n="hotel" />{r.hospedaje}</p>}
                               </div>
                               <div className="shrink-0 text-right">
@@ -745,6 +821,7 @@ export default function FichaPersona({ lead: leadInicial = null, cliente: client
                                   {ESTADO_RESERVA_LABEL[estado] || estado}
                                 </span>
                                 <p className="mt-1 text-sm font-bold text-gray-800 tabular-nums dark:text-zinc-200">{r.total ? fmtMonto(r.total, r.moneda) : '—'}</p>
+                                <button onClick={() => abrirEditarReserva(r)} className={`${ENLACE} mt-0.5`}>Editar</button>
                               </div>
                             </div>
                             {r.total > 0 && (
@@ -842,6 +919,22 @@ export default function FichaPersona({ lead: leadInicial = null, cliente: client
 
       {modalReserva && cliente && (
         <ModalReservaCliente cliente={cliente} onGuardar={crearReserva} onCerrar={() => setModalReserva(false)} />
+      )}
+      {editandoReserva && (
+        <ModalReservaPlanilla
+          reserva={editandoReserva}
+          excursiones={catalogoEdicion.excursiones}
+          sugerencias={{
+            paseos: [...new Set([...catalogoEdicion.excursiones.filter(e => e.categoria === 'excursiones').map(e => e.nombre), ...reservas.map(nombrePaseo).filter(p => p && p !== '—')])],
+            choferes: [...new Set([...catalogoEdicion.choferes.map(c => c.nombre), ...reservas.map(r => r.chofer_texto).filter(Boolean)])],
+            vendedores: [...new Set(reservas.map(r => r.vendedor_texto).filter(Boolean))],
+          }}
+          onGuardar={guardarReservaEditada}
+          onCerrar={() => setEditandoReserva(null)}
+        />
+      )}
+      {editandoViaje && (
+        <ModalViaje viaje={editandoViaje} onGuardar={guardarViajeEditado} onCerrar={() => setEditandoViaje(null)} />
       )}
       {pagandoReserva && cliente && (
         <ModalRegistrarPago

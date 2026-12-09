@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react'
 import { excursionesApi } from '../../lib/supabase.js'
 
-const RESERVA_VACIA = { excursion_id: '', fecha: '', adultos: 1, menores: 0, hospedaje: '', total: '', moneda: 'BRL', estado: 'pendiente', notas: '' }
+const RESERVA_VACIA = { excursion_id: '', fecha: '', adultos: 1, menores: 0, bebes: '', edades_menores: '', hospedaje: '', total: '', moneda: 'BRL', estado: 'pendiente', notas: '' }
 
 export default function ModalReservaCliente({ cliente, onGuardar, onCerrar }) {
   const [form, setForm] = useState(RESERVA_VACIA)
@@ -71,6 +71,21 @@ export default function ModalReservaCliente({ cliente, onGuardar, onCerrar }) {
             <div>
               <label className="text-xs font-medium text-gray-500 dark:text-zinc-400 block mb-1">Menores</label>
               <input type="number" min="0" value={form.menores} onChange={e => set('menores', e.target.value)}
+                className="w-full border border-gray-200 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-400/30 focus:border-brand-500"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="text-xs font-medium text-gray-500 dark:text-zinc-400 block mb-1">Bebés</label>
+              <input type="number" min="0" value={form.bebes} onChange={e => set('bebes', e.target.value)}
+                className="w-full border border-gray-200 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-400/30 focus:border-brand-500"
+              />
+            </div>
+            <div>
+              <label className="text-xs font-medium text-gray-500 dark:text-zinc-400 block mb-1">Edad de cada menor</label>
+              <input value={form.edades_menores} onChange={e => set('edades_menores', e.target.value)} placeholder="Ej: 5, 9"
                 className="w-full border border-gray-200 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-400/30 focus:border-brand-500"
               />
             </div>

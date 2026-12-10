@@ -18,6 +18,13 @@ export function etapaSegunGrupo(estadoActual: string | null | undefined, grupo: 
   return enEntrada ? destino : null
 }
 
+// PDF que cierra la venta: pasa el lead a "PDF de cierre enviado" (y de ahí a Anfitriona).
+// El equipo lo nombra "<cliente> DETALLES Y SERVICIOS.pdf", así que las palabras pueden estar
+// en cualquier parte del nombre (pedido de Cristian, 2026-12-09). También vale "cierre".
+export function esPdfDeCierre(nombre: string | null | undefined): boolean {
+  return /cierre|detalles?[ _-]*y[ _-]*servicios/i.test(String(nombre || ''))
+}
+
 // Pasa al lead de ese WhatsApp al embudo del grupo que eligió. Un fallo acá (por
 // ejemplo, si todavía no está la etapa de Paseos) nunca debe frenar al asistente,
 // por eso no lanza.

@@ -1,7 +1,7 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { renderTemplate } from '../_shared/plantillasWhatsapp.ts'
-import { moverAEtapaPaquetes, moverAEtapaAnfitriona } from '../_shared/embudoEntrada.ts'
+import { esPdfDeCierre, moverAEtapaPaquetes, moverAEtapaAnfitriona } from '../_shared/embudoEntrada.ts'
 import { verificarSesion } from '../_shared/sesionPanel.ts'
 import { usa360dialog, destinoMensajesCrm, plantillasAprobadas360 } from '../_shared/proveedorWhatsapp.ts'
 
@@ -437,14 +437,8 @@ serve(async (req) => {
     // del Generador de propuesta, y así hay que nombrar cualquier otro que se
     // suba a mano) mueve al lead a "Propuesta enviada" en el embudo de
     // Paquetes — un PDF con otro nombre (catálogo, voucher, etc) no lo mueve.
-    // El detalle de lo que el cliente eligió y cuánto paga por cada servicio
-    // sale de dos PDF distintos del Generador — "Detalle final" o "Detalles y
-    // Servicios" (en la práctica el equipo manda cualquiera de los dos para
-    // esto, confirmado 2026-10-01 con un caso real que "Detalle final" solo
-    // no cubría) — cualquiera de los dos manda a "Envío de detalle". Mismo
-    // destino al que ya manda el trigger de la base cuando la propuesta pasa
-    // a "archivada" (ver migración 20261001100000_etapa_envio_detalle.sql)
-    // — lo que pase primero, enviar el PDF o archivar la propuesta.
+    // "Detalle final" manda a "Envío de detalle", igual que archivar la propuesta.
+    // "Detalles y Servicios" (o "cierre") es el PDF de cierre, ver esPdfDeCierre.
     //
     // Importante: para encontrar al lead hay que usar `phone` tal cual llegó
     // (lo mismo que guardan conversaciones.whatsapp y leads.whatsapp), no
@@ -458,11 +452,9 @@ serve(async (req) => {
       const nombreArchivo = String(media.nombre || '').trim()
       if (/^propuesta/i.test(nombreArchivo)) {
         await moverAEtapaPaquetes(supabase, phone, 'propuesta_enviada')
-      } else if (/^detalle[ _-]*final/i.test(nombreArchivo) || /^detalles[ _-]*y[ _-]*servicios/i.test(nombreArchivo)) {
+      } else if (/^detalle[ _-]*final/i.test(nombreArchivo)) {
         await moverAEtapaPaquetes(supabase, phone, 'envio_detalle')
-      } else if (/cierre/i.test(nombreArchivo)) {
-        // Alcanza con que el nombre tenga la palabra "cierre" en cualquier parte (pedido
-        // de Cristian, 2026-10-11 — antes exigía que empezara con "PDF de Cierre").
+      } else if (esPdfDeCierre(nombreArchivo)) {
         // Se manda recién después de "Ya pagó, reserva confirmada" — el lead no se
         // queda parado acá: el trigger de la base lo redirige al instante a
         // Anfitriona y deja un comprobante de 24hs en el tablero (ver migración

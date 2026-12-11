@@ -11,7 +11,7 @@ import { useTextos } from '../../context/LanguageContext.jsx'
 // que no tiene sentido para un servicio a medida. El precio "desde" sale del
 // producto de categoría "traslados" de la base, así se actualiza solo.
 
-const ICONOS_TIPOS = ['flight_land', 'route', 'tune']
+const ICONOS_TIPOS = ['directions_car', 'flight_land', 'door_front']
 const ICONOS_DATOS = ['event', 'flight', 'location_on', 'group', 'luggage']
 
 const TEXTOS = {
@@ -22,10 +22,20 @@ const TEXTOS = {
     intro: 'Te buscamos en el aeropuerto, te llevamos a tu hospedaje y te conectamos entre los destinos del Nordeste. Viajás solo con tu grupo y con el horario armado a tu medida.',
     desde: 'Desde', porTraslado: 'por traslado',
     tiposTitulo: 'Qué traslados hacemos',
-    tipos: [
-      { titulo: 'Llegada y salida', texto: 'Del aeropuerto a tu hospedaje y de vuelta, con el horario coordinado según tu vuelo.' },
-      { titulo: 'Entre ciudades', texto: 'Conexiones entre los destinos del Nordeste, para cuando tu viaje combina más de un lugar.' },
-      { titulo: 'Recorridos a medida', texto: 'Armamos el trayecto que necesites, con la parada y el horario que te queden cómodos.' },
+    tiposBajada: 'Aeropuertos · Hoteles · Entre destinos',
+    tipos: ['Chofer particular', 'Te esperamos en el aeropuerto', 'Puerta a puerta'],
+    rutas: [
+      ['Aeropuerto de Recife', 'Porto de Galinhas'],
+      ['Aeropuerto de Recife', 'Maragogi'],
+      ['Aeropuerto de Maceió', 'Maragogi'],
+      ['Porto de Galinhas', 'Maragogi'],
+      ['Porto de Galinhas', 'Pipa / Natal'],
+      ['Aeropuerto de Recife', 'Recife centro u Olinda'],
+    ],
+    nota: [
+      ['El valor depende de la '], ['cantidad de personas, las valijas y el tipo de vehículo', true],
+      ['. Escribinos con tu vuelo y tu hospedaje y te pasamos el precio. ¿Vas a otro destino? '],
+      ['Armamos el traslado que necesites', true], [' dentro del Nordeste.'],
     ],
     comoTitulo: 'Cómo funciona',
     pasos: [
@@ -45,10 +55,20 @@ const TEXTOS = {
     intro: 'Buscamos você no aeroporto, levamos até a sua hospedagem e fazemos a conexão entre os destinos do Nordeste. Você viaja só com o seu grupo, no horário que for melhor para você.',
     desde: 'A partir de', porTraslado: 'por traslado',
     tiposTitulo: 'Quais traslados fazemos',
-    tipos: [
-      { titulo: 'Chegada e saída', texto: 'Do aeroporto até a sua hospedagem e de volta, com o horário coordenado de acordo com o seu voo.' },
-      { titulo: 'Entre cidades', texto: 'Conexões entre os destinos do Nordeste, para quando a sua viagem combina mais de um lugar.' },
-      { titulo: 'Trajetos sob medida', texto: 'Montamos o trajeto que você precisar, com a parada e o horário mais convenientes.' },
+    tiposBajada: 'Aeroportos · Hotéis · Entre destinos',
+    tipos: ['Motorista particular', 'Esperamos você no aeroporto', 'Porta a porta'],
+    rutas: [
+      ['Aeroporto do Recife', 'Porto de Galinhas'],
+      ['Aeroporto do Recife', 'Maragogi'],
+      ['Aeroporto de Maceió', 'Maragogi'],
+      ['Porto de Galinhas', 'Maragogi'],
+      ['Porto de Galinhas', 'Pipa / Natal'],
+      ['Aeroporto do Recife', 'Recife centro ou Olinda'],
+    ],
+    nota: [
+      ['O valor depende do '], ['número de pessoas, das malas e do tipo de veículo', true],
+      ['. Envie seu voo e sua hospedagem e passamos o preço. Vai para outro destino? '],
+      ['Montamos o traslado que você precisar', true], [' no Nordeste.'],
     ],
     comoTitulo: 'Como funciona',
     pasos: [
@@ -68,10 +88,20 @@ const TEXTOS = {
     intro: 'We pick you up at the airport, take you to your accommodation and connect you between destinations in Northeast Brazil. You travel only with your group, on a schedule that suits you.',
     desde: 'From', porTraslado: 'per transfer',
     tiposTitulo: 'Transfers we offer',
-    tipos: [
-      { titulo: 'Arrival and departure', texto: 'From the airport to your accommodation and back, timed around your flight.' },
-      { titulo: 'Between cities', texto: 'Connections between destinations in Northeast Brazil, for trips that combine more than one place.' },
-      { titulo: 'Custom routes', texto: 'We plan the route you need, with the stops and times that suit you.' },
+    tiposBajada: 'Airports · Hotels · Between destinations',
+    tipos: ['Private driver', 'We meet you at the airport', 'Door to door'],
+    rutas: [
+      ['Recife Airport', 'Porto de Galinhas'],
+      ['Recife Airport', 'Maragogi'],
+      ['Maceió Airport', 'Maragogi'],
+      ['Porto de Galinhas', 'Maragogi'],
+      ['Porto de Galinhas', 'Pipa / Natal'],
+      ['Recife Airport', 'Recife downtown or Olinda'],
+    ],
+    nota: [
+      ['The price depends on the '], ['number of people, luggage and type of vehicle', true],
+      ['. Send us your flight and accommodation and we’ll give you a quote. Going somewhere else? '],
+      ['We’ll arrange the transfer you need', true], [' anywhere in Northeast Brazil.'],
     ],
     comoTitulo: 'How it works',
     pasos: [
@@ -145,21 +175,36 @@ export default function TrasladosInfo() {
 
       <div className="px-margin-mobile md:px-margin-desktop max-w-container-max mx-auto py-14 md:py-20">
         {/* Qué traslados hacemos */}
-        <h2 className="font-display-hero uppercase text-hero-navy mb-6"
+        <h2 className="font-display-hero uppercase text-hero-navy mb-1"
           style={{ fontSize: 'clamp(1.75rem, 3.5vw, 2.5rem)', letterSpacing: '0.01em' }}>
           {tx.tiposTitulo}
         </h2>
-        <div className="grid md:grid-cols-3 gap-4 md:gap-gutter mb-14">
-          {tx.tipos.map(({ titulo, texto }, i) => (
-            <div key={i} className="p-7 bg-white rounded-2xl border border-hero-navy/10">
-              <div className="w-14 h-14 rounded-full bg-hero-cream flex items-center justify-center mb-4">
-                <span aria-hidden="true" className="material-symbols-outlined text-hero-navy text-[28px]">{ICONOS_TIPOS[i]}</span>
+        <p className="font-body-md text-sm uppercase tracking-[0.2em] text-on-surface-variant mb-6">{tx.tiposBajada}</p>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 md:gap-gutter mb-6">
+          {tx.tipos.map((titulo, i) => (
+            <div key={i} className="p-5 bg-white rounded-2xl border border-hero-navy/10 flex items-center gap-4">
+              <div className="w-12 h-12 shrink-0 rounded-full bg-hero-cream flex items-center justify-center">
+                <span aria-hidden="true" className="material-symbols-outlined text-hero-navy text-[26px]">{ICONOS_TIPOS[i]}</span>
               </div>
-              <h3 className="font-display-hero uppercase text-hero-navy text-2xl tracking-wide mb-1">{titulo}</h3>
-              <p className="font-body-md text-[15px] leading-relaxed text-on-surface-variant">{texto}</p>
+              <h3 className="font-display-hero uppercase text-hero-navy text-xl tracking-wide leading-tight">{titulo}</h3>
             </div>
           ))}
         </div>
+        <ul className="grid md:grid-cols-2 gap-3 mb-6">
+          {tx.rutas.map(([origen, destino], i) => (
+            <li key={i} className="px-5 py-4 bg-hero-navy rounded-xl flex items-center gap-3 text-hero-cream">
+              <span aria-hidden="true" className="w-2.5 h-2.5 shrink-0 rounded-full bg-hero-yellow" />
+              <span className="font-body-md text-body-md font-semibold">
+                {origen} <span aria-hidden="true" className="text-hero-yellow mx-1">⇄</span> {destino}
+              </span>
+            </li>
+          ))}
+        </ul>
+        <p className="font-body-md text-body-md leading-relaxed text-on-surface-variant bg-hero-cream rounded-2xl p-6 mb-14">
+          {tx.nota.map(([texto, destacado], i) => destacado
+            ? <strong key={i} className="text-hero-navy">{texto}</strong>
+            : <span key={i}>{texto}</span>)}
+        </p>
 
         {/* Cómo funciona */}
         <h2 className="font-display-hero uppercase text-hero-navy mb-6"

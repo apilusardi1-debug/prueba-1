@@ -136,9 +136,9 @@ const SERVICIOS = [
 ]
 
 const STATS_NOSOTROS = [
-  { valor: 7,    clave: 'statAnios' },
-  { valor: 350,  clave: 'statPasajeros' },
-  { valor: 8000, clave: 'statSeguidores', tall: true },
+  { valor: 10,    clave: 'statAnios' },
+  { valor: 10000, clave: 'statPasajeros' },
+  { valor: 15000, clave: 'statSeguidores', tall: true },
 ]
 
 const TEXTOS = {
@@ -167,7 +167,7 @@ const TEXTOS = {
     mareaTipo: { baja: 'Marea baja', alta: 'Marea alta' },
     mareaSinDatos: 'Consultá la tabla de mareas completa.', verTabla: 'Ver tabla completa',
     quienesSomos: '¿Quiénes somos?', creadores: 'Creadores de sueños',
-    statAnios: 'Años de experiencia', statPasajeros: 'De pasajeros', statSeguidores: 'Seguidores en nuestra comunidad',
+    statAnios: 'Años de experiencia', statPasajeros: 'Pasajeros al año', statSeguidores: 'Seguidores en nuestra comunidad',
     conocenos: 'Conocé nuestra historia y nuestro equipo', fotoEquipo: 'Flor y Marcos, equipo DreamTours',
     aMedidaTitulo: '¿Querés armar tu viaje a medida?',
     aMedidaTexto: 'Completá el formulario y nuestro equipo se va a contactar para diseñar un viaje 100% personalizado según tus intereses, tiempos y presupuesto.',
@@ -200,7 +200,7 @@ const TEXTOS = {
     mareaTipo: { baja: 'Maré baixa', alta: 'Maré alta' },
     mareaSinDatos: 'Consulte a tábua de marés completa.', verTabla: 'Ver tábua completa',
     quienesSomos: 'Quem somos?', creadores: 'Criadores de sonhos',
-    statAnios: 'Anos de experiência', statPasajeros: 'Passageiros', statSeguidores: 'Seguidores na nossa comunidade',
+    statAnios: 'Anos de experiência', statPasajeros: 'Passageiros por ano', statSeguidores: 'Seguidores na nossa comunidade',
     conocenos: 'Conheça nossa história e nossa equipe', fotoEquipo: 'Flor e Marcos, equipe DreamTours',
     aMedidaTitulo: 'Quer montar sua viagem sob medida?',
     aMedidaTexto: 'Preencha o formulário e nossa equipe vai entrar em contato para criar uma viagem 100% personalizada de acordo com seus interesses, tempo e orçamento.',
@@ -233,7 +233,7 @@ const TEXTOS = {
     mareaTipo: { baja: 'Low tide', alta: 'High tide' },
     mareaSinDatos: 'See the full tide table.', verTabla: 'See full table',
     quienesSomos: 'Who are we?', creadores: 'Dream makers',
-    statAnios: 'Years of experience', statPasajeros: 'Travelers', statSeguidores: 'Followers in our community',
+    statAnios: 'Years of experience', statPasajeros: 'Travelers per year', statSeguidores: 'Followers in our community',
     conocenos: 'Meet our story and our team', fotoEquipo: 'Flor and Marcos, DreamTours team',
     aMedidaTitulo: 'Want a tailor-made trip?',
     aMedidaTexto: 'Fill in the form and our team will contact you to design a 100% personalized trip based on your interests, timing and budget.',
@@ -627,7 +627,7 @@ export default function Home() {
           </div>
 
           <div className="bg-hero-cream rounded-3xl p-3 shadow-2xl max-w-md mx-auto md:mx-0 md:justify-self-end">
-            <img src="/equipo.png" alt={tx.fotoEquipo} className="w-full h-auto object-cover rounded-2xl"
+            <img src="/equipo-flor-marcos.jpg" alt={tx.fotoEquipo} className="w-full h-auto object-cover rounded-2xl"
               onError={e => { e.target.src = 'https://images.unsplash.com/photo-1522071820081-009f0129c71c?w=800&q=80' }} />
           </div>
         </div>

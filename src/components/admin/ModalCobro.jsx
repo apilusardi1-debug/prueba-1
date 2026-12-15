@@ -13,13 +13,14 @@ const aNumero = (v) => (String(v).trim() === '' ? NaN : Number(String(v).replace
 const COBRADORES = ['Guía', 'Vendedor', 'Otro']
 const METODOS = [['efectivo', 'Efectivo'], ['transferencia', 'Transferencia / Pix'], ['qr', 'QR'], ['tarjeta', 'Tarjeta']]
 
-export default function ModalCobro({ reservas, onConfirmar, onCerrar }) {
+// `inicial` (opcional): { metodo, cobrador, montos: { [reservaId]: monto }, nota } para confirmar un cobro que declaró el guía.
+export default function ModalCobro({ reservas, onConfirmar, onCerrar, inicial = null }) {
   const [fecha, setFecha] = useState(hoy())
-  const [cobrador, setCobrador] = useState('Guía')
+  const [cobrador, setCobrador] = useState(inicial?.cobrador || 'Guía')
   const [nombreCobrador, setNombreCobrador] = useState('')
-  const [metodo, setMetodo] = useState('efectivo')
-  const [nota, setNota] = useState('')
-  const [montos, setMontos] = useState(() => Object.fromEntries(reservas.map(r => [r.id, String(saldoDe(r) ?? '')])))
+  const [metodo, setMetodo] = useState(inicial?.metodo || 'efectivo')
+  const [nota, setNota] = useState(inicial?.nota || '')
+  const [montos, setMontos] = useState(() => Object.fromEntries(reservas.map(r => [r.id, String(inicial?.montos?.[r.id] ?? saldoDe(r) ?? '')])))
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState('')
 

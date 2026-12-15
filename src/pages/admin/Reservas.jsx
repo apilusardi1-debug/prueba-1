@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { reservasApi, excursionesApi, choferesApi, comisionesAgenciaApi, leadsApi, clientesApi, movimientosApi } from '../../lib/supabase.js'
+import { reservasApi, excursionesApi, choferesApi, comisionesAgenciaApi, leadsApi, clientesApi, movimientosApi, cobrosGuiaApi } from '../../lib/supabase.js'
 import FichaPersona from '../../components/ficha/FichaPersona.jsx'
 import { rutaChatCrm } from '../../lib/chatCrm.js'
 import ModalReservaPlanilla from '../../components/admin/ModalReservaPlanilla.jsx'
@@ -52,6 +52,8 @@ export default function Reservas() {
   const [seleccionadas, setSeleccionadas] = useState(new Set())
   const [editandoSaldo, setEditandoSaldo] = useState(null) // { id, valor }
   const [cobrando, setCobrando] = useState(null) // lista de reservas cuyo saldo se está cobrando
+  const [cobrosGuia, setCobrosGuia] = useState([]) // cobros que declararon los guías, esperando confirmación
+  const [confirmandoGuia, setConfirmandoGuia] = useState(null) // el cobro del guía que se está confirmando
   const [ficha, setFicha] = useState(null) // { lead } | { cliente }
   const navigate = useNavigate()
 
@@ -71,6 +73,17 @@ export default function Reservas() {
     const ruta = await rutaChatCrm({ leadId: r.lead_id, clienteId: r.cliente_id, telefono: r.cliente_whatsapp })
     if (ruta) navigate(ruta)
   }
+
+  // Cobros que los guías declararon desde su app: esperan que alguien los compare con el comprobante
+  async function cargarCobrosGuia() {
+    const { data } = (await cobrosGuiaApi.pendientes()) || {}
+    setCobrosGuia(data || [])
+  }
+  useEffect(() => {
+    cargarCobrosGuia()
+    const t = setInterval(cargarCobrosGuia, 60000)
+    return () => clearInterval(t)
+  }, [])
 
   useEffect(() => {
     async function cargar() {
@@ -221,8 +234,33 @@ export default function Reservas() {
       setCobrando(fallidas)
       return `No se pudo bajar el saldo de ${fallidas.map(r => r.cliente_nombre).join(', ')}; ese cobro no se registró. Probá de nuevo.`
     }
+    // Si era un cobro declarado por el guía, queda confirmado y unido al ingreso que nació
+    if (confirmandoGuia) {
+      await cobrosGuiaApi.resolver(confirmandoGuia.id, { estado: 'confirmado', resuelto_por: usuario, movimiento_id: hechos[0]?.mov?.id || null })
+      setConfirmandoGuia(null)
+      cargarCobrosGuia()
+    }
     setCobrando(null)
     return null
+  }
+
+  // Confirmar un cobro del guía: abre el registro de cobro ya completado (monto, método, quién cobró) para
+  // compararlo con el comprobante y corregir lo que haga falta antes de que nazca el ingreso.
+  function confirmarCobroGuia(c) {
+    const r = reservas.find(x => x.id === c.reserva_id)
+    if (!r) { setErrorCarga('No encontré la reserva de ese cobro. Recargá la página.'); return }
+    if (!(saldoDe(r) > 0)) { setErrorCarga(`La reserva de ${r.cliente_nombre} ya no tiene saldo: rechazá este cobro o revisá la reserva.`); return }
+    setConfirmandoGuia(c)
+    setCobrando([r])
+  }
+
+  async function rechazarCobroGuia(c) {
+    const r = reservas.find(x => x.id === c.reserva_id)
+    if (!await confirmar(`¿Rechazar el cobro de ${formatMonto(c.monto, c.moneda)} que declaró ${c.guias?.nombre || 'el guía'}${r ? ` por ${r.cliente_nombre}` : ''}? No toca Finanzas ni el saldo.`)) return
+    let usuario = null
+    try { const s = JSON.parse(localStorage.getItem('admin_session') || '{}'); usuario = s.nombre || s.email || null } catch { /* sin sesión */ }
+    await cobrosGuiaApi.resolver(c.id, { estado: 'rechazado', resuelto_por: usuario })
+    cargarCobrosGuia()
   }
 
   function toggleSeleccion(id) {
@@ -274,6 +312,34 @@ export default function Reservas() {
       </div>
 
       {errorCarga && <p className="mb-4 text-sm text-red-600 bg-red-50 dark:bg-red-950/40 dark:text-red-400 rounded-xl px-4 py-3">No se pudieron cargar las reservas: {errorCarga}</p>}
+
+      {/* Cobros que declararon los guías desde su app: Francisco los compara con el comprobante y los confirma */}
+      {cobrosGuia.length > 0 && (
+        <div className="mb-5 rounded-2xl border border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/20 p-4">
+          <p className="text-sm font-bold text-amber-900 dark:text-amber-300">Cobros declarados por guías, para confirmar ({cobrosGuia.length})</p>
+          <p className="text-xs text-amber-800/80 dark:text-amber-400/80 mb-3">Todavía no están en Finanzas ni bajaron el saldo. Compará con el comprobante y confirmá; podés corregir el monto al confirmar.</p>
+          <div className="divide-y divide-amber-200/70 dark:divide-amber-900/40">
+            {cobrosGuia.map(c => {
+              const r = reservas.find(x => x.id === c.reserva_id)
+              return (
+                <div key={c.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-2">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-medium text-gray-900 dark:text-zinc-100 truncate">{r?.cliente_nombre || 'Reserva no encontrada'}</p>
+                    <p className="text-xs text-gray-500 dark:text-zinc-400 truncate">
+                      {r ? `${nombrePaseo(r)} · ${fechaCorta(r.fecha)} · ` : ''}{c.guias?.nombre || 'Guía'} · {c.metodo === 'pix' ? 'Pix' : 'Efectivo'} · {new Date(c.created_at).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
+                    </p>
+                  </div>
+                  <span className="text-sm font-bold text-gray-900 dark:text-zinc-100">{formatMonto(c.monto, c.moneda)}</span>
+                  <div className="flex gap-2">
+                    <button onClick={() => rechazarCobroGuia(c)} className="text-xs font-semibold text-gray-600 dark:text-zinc-300 border border-gray-300 dark:border-zinc-600 rounded-lg px-3 py-1.5 hover:bg-white dark:hover:bg-zinc-800">Rechazar</button>
+                    <button onClick={() => confirmarCobroGuia(c)} className="text-xs font-semibold text-white bg-green-600 hover:bg-green-700 rounded-lg px-3 py-1.5">Confirmar</button>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      )}
 
       {/* Resumen de lo filtrado (sin canceladas) */}
       <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 mb-5">
@@ -493,7 +559,14 @@ export default function Reservas() {
       )}
 
       {cobrando && (
-        <ModalCobro key={cobrando.map(r => r.id).join(',')} reservas={cobrando} onConfirmar={registrarCobro} onCerrar={() => setCobrando(null)} />
+        <ModalCobro key={cobrando.map(r => r.id).join(',')} reservas={cobrando} onConfirmar={registrarCobro}
+          onCerrar={() => { setCobrando(null); setConfirmandoGuia(null) }}
+          inicial={confirmandoGuia ? {
+            metodo: confirmandoGuia.metodo === 'pix' ? 'transferencia' : 'efectivo',
+            cobrador: 'Guía',
+            montos: { [confirmandoGuia.reserva_id]: confirmandoGuia.monto },
+            nota: `Cobro declarado por ${confirmandoGuia.guias?.nombre || 'el guía'} desde su app`,
+          } : null} />
       )}
 
       {ficha && (

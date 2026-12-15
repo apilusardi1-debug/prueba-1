@@ -9,6 +9,7 @@ import { useSincronizado } from '../../lib/useSincronizado.js'
 import Ic, { IcGrande } from '../../components/admin/dashboard/Ic.jsx'
 import InstalarAppOperativo, { datosDelCelular, NOMBRE_APP } from '../../components/public/InstalarAppOperativo.jsx'
 import TextoConTelefonos from '../../components/public/TextoConTelefonos.jsx'
+import CobrosGuia from '../../components/public/CobrosGuia.jsx'
 
 const TABLA = { guia: 'guias', chofer: 'choferes' }
 const CAMPO = { guia: 'guia_id', chofer: 'chofer_id' }
@@ -290,6 +291,8 @@ export default function PanelOperativo({ tipo }) {
         {persona && avisos.map((a) => (
           <Aviso key={a.id} aviso={a} onConfirmar={onConfirmar} cambiando={cambiandoId === a.id} />
         ))}
+
+        {persona && tipo === 'guia' && <CobrosGuia token={token} />}
       </div>
     </div>
   )

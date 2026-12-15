@@ -724,6 +724,12 @@ export async function sincronizarWhatsApp() {
 export const movimientosApi = {
   getAll: () => supabase?.from('movimientos_caja').select('*').order('fecha', { ascending: false }).order('created_at', { ascending: false }),
   create: (data) => supabase?.from('movimientos_caja').insert(data).select().single(),
+// Cobros declarados por los guías (se confirman en Reservas). Solo por catalogo-interno.
+export const cobrosGuiaApi = {
+  pendientes: () => invocarCatalogoInterno('cobros_guia', 'list', { filtros: { estado: 'declarado' } }),
+  resolver: (id, data) => invocarCatalogoInterno('cobros_guia', 'update', { id, data: { ...data, resuelto_at: new Date().toISOString() } }),
+}
+
   update: (id, data) => supabase?.from('movimientos_caja').update(data).eq('id', id).select().single(),
   delete: (id) => supabase?.from('movimientos_caja').delete().eq('id', id),
 }

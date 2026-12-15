@@ -78,6 +78,9 @@ const TABLAS: Record<string, TablaCfg> = {
   // migración 20261011100000) -- comprobante de "se mandó el PDF de cierre",
   // se muestra como tarjeta fantasma 24hs en el tablero de Paquetes.
   leads_pdf_cierre_registro: { pk: 'id', orderBy: '-creado_at' },
+  // Cobros que el guía declara desde su app (los escribe la función panel-cobros-guia); acá el equipo
+  // los lee y los resuelve (confirmar / rechazar) desde Reservas.
+  cobros_guia: { pk: 'id', orderBy: 'created_at', select: '*, guias(nombre)' },
 }
 
 async function emailDeLaSesion(token: string | null): Promise<string | null> {

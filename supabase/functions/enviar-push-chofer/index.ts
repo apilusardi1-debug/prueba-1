@@ -118,6 +118,9 @@ async function mandarPush(sub: { endpoint: string; p256dh: string; auth: string 
       'Content-Type': 'application/octet-stream',
       'Content-Encoding': 'aes128gcm',
       'TTL': '86400',
+      // Alta prioridad: sin esto Android (FCM) entrega el aviso con demora o nunca cuando el teléfono
+      // está quieto (modo Doze). Es un aviso de trabajo del día, tiene que sonar en el momento.
+      'Urgency': 'high',
       'Authorization': `vapid t=${jwt}, k=${VAPID_PUBLIC_KEY}`,
     },
     body: cuerpo,
@@ -159,21 +162,29 @@ serve(async (req) => {
       url: `/${tipo}/${persona.token}`,
     }
 
-    await Promise.all(subs.map(async (sub) => {
+    // El resultado de cada envío (servicio y código) vuelve en la respuesta: queda en el registro de
+    // pg_net del trigger y sirve para saber por qué un teléfono no recibe. No incluye datos de la persona.
+    const resultados = await Promise.all(subs.map(async (sub) => {
+      const servicio = new URL(sub.endpoint).host
       try {
         const res = await mandarPush(sub, payload)
         // 404/410 = la suscripción ya no existe del lado del navegador (desinstaló, limpió datos, etc.)
         if (res.status === 404 || res.status === 410) {
           await supabase.from('chofer_push_subscripciones').delete().eq('id', sub.id)
+          return { servicio, status: res.status, borrada: true }
         } else if (!res.ok) {
-          console.error('enviar-push-chofer: push rechazado', res.status, await res.text())
+          const detalle = (await res.text()).slice(0, 200)
+          console.error('enviar-push-chofer: push rechazado', res.status, detalle)
+          return { servicio, status: res.status, detalle }
         }
+        return { servicio, status: res.status }
       } catch (err) {
         console.error('enviar-push-chofer: error mandando push', err)
+        return { servicio, error: String(err).slice(0, 200) }
       }
     }))
 
-    return new Response('ok', { status: 200 })
+    return new Response(JSON.stringify({ ok: true, resultados }), { status: 200, headers: { 'Content-Type': 'application/json' } })
   } catch (err) {
     console.error('enviar-push-chofer error:', err)
     return new Response('ok', { status: 200 }) // nunca hace fallar al trigger que lo llamó

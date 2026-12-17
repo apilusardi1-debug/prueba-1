@@ -3,9 +3,9 @@
 // Cuando aparece una alerta que esta persona no había visto, suena y, si está en otra ventana,
 // muestra una notificación del navegador. Solo avisa con el panel abierto.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { reservasApi, excursionesApi, operacionesApi, choferesApi, guiasApi } from './supabase.js'
+import { reservasApi, excursionesApi, operacionesApi, choferesApi, guiasApi, cobrosGuiaApi } from './supabase.js'
 import { useSincronizado } from './useSincronizado.js'
-import { calcularAlertas, cargarConfigAlertas, configCompleta, hoyBrasil } from './alertas.js'
+import { calcularAlertas, cargarConfigAlertas, configCompleta, hoyBrasil, sumarDias } from './alertas.js'
 import { cargarHorariosCatamaran } from './horariosCatamaran.js'
 import { sonar, mostrarNotificacion, parpadearTitulo, tienePestanaEnfoque } from './avisosMensajes.js'
 
@@ -38,16 +38,18 @@ export function AlertasProvider({ habilitado, navigate, children }) {
     if (!habilitado) return
     const hoy = hoyBrasil()
     try {
-      const [res, exc, ops, cho, gui, cfg] = await Promise.all([
-        reservasApi.getEnCursoDesde(hoy), excursionesApi.getAll(), operacionesApi.getDesde(hoy),
-        choferesApi.getAll(), guiasApi.getAll(), cargarConfigAlertas(), cargarHorariosCatamaran(),
+      // Las reservas se piden desde 30 días atrás (las reglas de "paseo ya hecho con saldo sin cobrar" miran
+      // el pasado); las demás reglas ya ignoran lo anterior a hoy por su cuenta.
+      const [res, exc, ops, cho, gui, cfg, cob] = await Promise.all([
+        reservasApi.getEnCursoDesde(sumarDias(hoy, -30)), excursionesApi.getAll(), operacionesApi.getDesde(hoy),
+        choferesApi.getAll(), guiasApi.getAll(), cargarConfigAlertas(), cobrosGuiaApi.pendientes(), cargarHorariosCatamaran(),
       ])
       // Si no se pudieron leer las reservas no se muestra nada (mejor ninguna alerta que alertas falsas)
       if (res?.error || !Array.isArray(res?.data)) { setError(true); return }
       setError(false)
       setDatos({
         reservas: res.data, excursiones: exc?.data || [], operaciones: ops?.data || [],
-        choferes: cho?.data || [], guias: gui?.data || [],
+        choferes: cho?.data || [], guias: gui?.data || [], cobrosGuia: cob?.data || [],
       })
       setConfig(cfg.config)
       setColumnaFalta(cfg.columnaFalta)

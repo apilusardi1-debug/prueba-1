@@ -723,6 +723,7 @@ export async function sincronizarWhatsApp() {
 // Cobros declarados por los guías (se confirman en Reservas). Solo por catalogo-interno.
 export const cobrosGuiaApi = {
   pendientes: () => invocarCatalogoInterno('cobros_guia', 'list', { filtros: { estado: 'declarado' } }),
+  todos: () => invocarCatalogoInterno('cobros_guia', 'list'),
   resolver: (id, data) => invocarCatalogoInterno('cobros_guia', 'update', { id, data: { ...data, resuelto_at: new Date().toISOString() } }),
 }
 

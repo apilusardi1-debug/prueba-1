@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react'
 import { movimientosApi, costosExcursionApi, excursionesApi, clientesApi, choferesApi, guiasApi, vendedoresApi, conceptosApi, reservasApi } from '../../lib/supabase.js'
 import { IcGrande } from '../../components/admin/dashboard/Ic.jsx'
 import ResumenFinanzas from '../../components/admin/finanzas/ResumenFinanzas.jsx'
+import OperacionesFinanzas from '../../components/admin/finanzas/OperacionesFinanzas.jsx'
 import { saldoDe } from '../../lib/reservasPlanilla.js'
 import { ORIGEN_COBRO_PASEO, ORIGEN_LIQ_CHOFER, FINANZAS_INICIO, resumenVentas, comisionesChofer } from '../../lib/finanzasPlanillas.js'
 
@@ -434,6 +435,7 @@ export default function Finanzas() {
       <div className="flex gap-2 bg-white dark:bg-zinc-900 rounded-2xl border border-gray-100 dark:border-zinc-800 shadow-sm p-1.5 w-fit">
         {[
           { id: 'resumen', label: 'Resumen' },
+          { id: 'operaciones', label: 'Operaciones' },
           { id: 'movimientos', label: 'Movimientos' },
           { id: 'costos', label: 'Costos operativos' },
         ].map(t => (
@@ -454,6 +456,13 @@ export default function Finanzas() {
         cargando ? <div className="text-center py-12 text-gray-400 dark:text-zinc-600">Cargando...</div> : (
           <ResumenFinanzas reservas={reservas} movimientos={movimientos} costos={costos} desde={desde} hasta={hasta}
             etiquetaPeriodo={`${formatFecha(desde)} al ${formatFecha(hasta)}`} onCambio={cargarTodo} />
+        )
+      )}
+
+      {/* ── Tab: Operaciones (cada paseo del período con su cobrado, por cobrar y costo) ───── */}
+      {tab === 'operaciones' && (
+        cargando ? <div className="text-center py-12 text-gray-400 dark:text-zinc-600">Cargando...</div> : (
+          <OperacionesFinanzas reservas={reservas} movimientos={movimientos} costos={costos} desde={desde} hasta={hasta} />
         )
       )}
 

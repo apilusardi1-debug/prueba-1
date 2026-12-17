@@ -8,6 +8,7 @@
 import { supabase, guardarSiteConfig } from './supabase.js'
 import { claveTexto, saldoDe, formatMonto, fechaCorta } from './reservasPlanilla.js'
 import { horaDeReserva, tipoHorario } from './horarios.js'
+import { FINANZAS_INICIO } from './finanzasPlanillas.js'
 
 // ── Reglas y valores de fábrica ─────────────────────────────────────────────────────────────
 // campos: lo que se puede ajustar de cada regla (clave dentro de su configuración).
@@ -46,6 +47,16 @@ export const REGLAS = [
     clave: 'sin_hora', titulo: 'Reservas sin hora de recogida',
     descripcion: 'Un traslado o un paseo de horario variable tiene reservas a las que todavía no se les cargó la hora de recogida.',
     campos: [{ clave: 'dias', etiqueta: 'Paseos de los próximos', unidad: 'días', min: 0, max: 30, defecto: 3 }],
+  },
+  {
+    clave: 'saldo_sin_cobrar', titulo: 'Paseo ya hecho con saldo sin cobrar',
+    descripcion: 'Pasó el día del paseo y quedan reservas con saldo del cliente que nadie cobró ni declaró (desde el inicio de Finanzas).',
+    campos: [{ clave: 'dias', etiqueta: 'Paseos de los últimos', unidad: 'días', min: 1, max: 30, defecto: 7 }],
+  },
+  {
+    clave: 'cobro_sin_confirmar', titulo: 'Cobro del guía sin confirmar',
+    descripcion: 'Un guía declaró un cobro desde su app y todavía nadie lo confirmó ni lo rechazó en Reservas.',
+    campos: [{ clave: 'horas', etiqueta: 'Pasadas', unidad: 'horas', min: 1, max: 72, defecto: 12 }],
   },
   {
     clave: 'datos_incompletos', titulo: 'Datos incompletos',
@@ -130,7 +141,7 @@ function cuando(fecha, hoy) {
 // reservas: filas de reservas (con su paseo, chofer y guía), de hoy en adelante
 // operaciones: operaciones cerradas con sus avisos (operaciones_avisos)
 // excursiones: catálogo (para la hora de salida) · choferes, guias: para los nombres
-export function calcularAlertas({ reservas = [], operaciones = [], excursiones = [], choferes = [], guias = [], config, ahora = new Date() }) {
+export function calcularAlertas({ reservas = [], operaciones = [], excursiones = [], choferes = [], guias = [], cobrosGuia = [], config, ahora = new Date() }) {
   const cfg = configCompleta(config)
   const hoy = hoyBrasil(ahora)
   const manana = sumarDias(hoy, 1)
@@ -286,6 +297,52 @@ export function calcularAlertas({ reservas = [], operaciones = [], excursiones =
         id: `datos:${r.id}`, regla: 'datos_incompletos', gravedad: r.fecha <= manana ? 'alta' : 'media', fecha: r.fecha,
         titulo: `Falta ${falta.join(' y ')}: ${r.cliente_nombre || 'cliente'}`,
         detalle: `${nombrePaseo(r)} · ${cuando(r.fecha, hoy)}`, ruta: '/admin/reservas',
+      })
+    }
+  }
+
+  // 9. Paseos ya hechos con saldo sin cobrar. Una alerta por paseo y día (no una por reserva). Si hay un cobro
+  // declarado por el guía esperando confirmación, esa reserva no cuenta acá: ya tiene su propia alerta.
+  if (cfg.saldo_sin_cobrar.activa) {
+    const declaradas = new Set(cobrosGuia.map((c) => c.reserva_id))
+    const desdeFecha = sumarDias(hoy, -cfg.saldo_sin_cobrar.dias)
+    const hechas = new Map()
+    for (const r of reservas) {
+      if (r.estado !== 'confirmada' && r.estado !== 'completada') continue
+      if (!r.fecha || r.fecha >= hoy || r.fecha < desdeFecha || r.fecha < FINANZAS_INICIO) continue
+      if (declaradas.has(r.id)) continue
+      const saldo = saldoDe(r)
+      if (!(saldo > 0)) continue
+      const gid = r.excursion_id || `paseo:${claveTexto(nombrePaseo(r))}`
+      const clave = `${gid}|${r.fecha}`
+      if (!hechas.has(clave)) hechas.set(clave, { gid, fecha: r.fecha, nombre: nombrePaseo(r), cantidad: 0, saldos: {} })
+      const h = hechas.get(clave)
+      h.cantidad += 1
+      const mon = r.moneda || 'BRL'
+      h.saldos[mon] = (h.saldos[mon] || 0) + saldo
+    }
+    for (const h of hechas.values()) {
+      const total = Object.entries(h.saldos).map(([m, v]) => formatMonto(v, m)).join(' · ')
+      alertas.push({
+        id: `saldo_sin_cobrar:${h.gid}:${h.fecha}`, regla: 'saldo_sin_cobrar', gravedad: 'alta', fecha: h.fecha,
+        titulo: `Saldo sin cobrar: ${h.nombre}`,
+        detalle: `${cuando(h.fecha, hoy)} · ${h.cantidad === 1 ? '1 reserva' : `${h.cantidad} reservas`} · ${total}`, ruta: '/admin/reservas',
+      })
+    }
+  }
+
+  // 10. Cobros que declaró un guía y siguen sin confirmar
+  if (cfg.cobro_sin_confirmar.activa) {
+    const limite = ahora.getTime() - cfg.cobro_sin_confirmar.horas * 3600 * 1000
+    const porId = Object.fromEntries(reservas.map((r) => [r.id, r]))
+    for (const c of cobrosGuia) {
+      if (c.estado !== 'declarado' || !c.created_at || Date.parse(c.created_at) > limite) continue
+      const r = porId[c.reserva_id]
+      const horas = Math.floor((ahora.getTime() - Date.parse(c.created_at)) / 3600000)
+      alertas.push({
+        id: `cobro_guia:${c.id}`, regla: 'cobro_sin_confirmar', gravedad: horas >= 24 ? 'alta' : 'media', fecha: c.created_at.slice(0, 10),
+        titulo: `Cobro de ${c.guias?.nombre || 'un guía'} sin confirmar: ${r?.cliente_nombre || 'cliente'}`,
+        detalle: `${r ? `${nombrePaseo(r)} · ` : ''}${formatMonto(c.monto, c.moneda || 'BRL')} (${c.metodo === 'pix' ? 'Pix' : 'efectivo'}) · hace ${horas} hs`, ruta: '/admin/reservas',
       })
     }
   }

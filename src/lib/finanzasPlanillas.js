@@ -158,6 +158,68 @@ export function cobrosPendientes(reservas, hoy, diasAdelante = 7) {
   return { vencidos: vencidos.sort(orden), proximos: proximos.sort(orden) }
 }
 
+// Operaciones (paseo + día) del período con lo cobrado, lo que falta cobrar, lo que declararon los guías y lo que
+// cuesta operarlas. Agrupa igual que la Agenda: por paseo del catálogo o, si no tiene, por el texto del paseo.
+//  operaciones: filas de la tabla operaciones (para saber si se cerró y qué guía tiene) · cobrosGuia: tabla cobros_guia
+// Cada monto va por moneda: { BRL: 1200, USD: 50 }.
+export function operacionesDelPeriodo({ reservas, movimientos, cobrosGuia = [], operaciones = [], guias = [], costos = [], desde, hasta, nombrePaseo }) {
+  const guiaPorId = Object.fromEntries(guias.map((g) => [g.id, g.nombre]))
+  const opPorClave = Object.fromEntries(operaciones.map((o) => [`${o.excursion_id}|${o.fecha}`, o]))
+  const cobradoPorReserva = new Map() // reserva_id -> { moneda: monto }
+  for (const m of movimientos) {
+    if (m.tipo !== 'ingreso' || m.estado === 'anulado' || m.origen !== ORIGEN_COBRO_PASEO || !m.reserva_id) continue
+    const acc = cobradoPorReserva.get(m.reserva_id) || {}
+    sumar(acc, m.moneda || 'BRL', num(m.monto))
+    cobradoPorReserva.set(m.reserva_id, acc)
+  }
+  const declaradoPorReserva = new Map() // reserva_id -> lista de cobros que esperan confirmación
+  for (const c of cobrosGuia) {
+    if (c.estado !== 'declarado') continue
+    declaradoPorReserva.set(c.reserva_id, [...(declaradoPorReserva.get(c.reserva_id) || []), c])
+  }
+  const grupos = new Map()
+  for (const r of reservas) {
+    if (!realizable(r) || !enRango(r.fecha, desde, hasta)) continue
+    const gid = r.excursion_id || `texto:${String(nombrePaseo(r)).toLowerCase()}`
+    const clave = `${gid}|${r.fecha}`
+    if (!grupos.has(clave)) {
+      const op = r.excursion_id ? opPorClave[`${r.excursion_id}|${r.fecha}`] : null
+      grupos.set(clave, {
+        clave, fecha: r.fecha, paseo: nombrePaseo(r), cerrada: !!op?.cerrada_at, guia: op?.guia_id ? (guiaPorId[op.guia_id] || 'Guía') : null,
+        reservas: [], pax: 0, vendido: {}, cobrado: {}, declarado: {}, porCobrar: {}, costo: {}, comisionPendiente: {},
+      })
+    }
+    const g = grupos.get(clave)
+    const mon = moneda(r)
+    const saldo = saldoDe(r)
+    const cobradoR = cobradoPorReserva.get(r.id) || {}
+    const declaradosR = declaradoPorReserva.get(r.id) || []
+    g.reservas.push({ r, saldo: saldo > 0 ? saldo : 0, cobrado: cobradoR, declarados: declaradosR })
+    g.pax += num(r.personas)
+    sumar(g.vendido, mon, num(r.total))
+    for (const [m, v] of Object.entries(cobradoR)) sumar(g.cobrado, m, v)
+    for (const c of declaradosR) sumar(g.declarado, c.moneda || mon, num(c.monto))
+    if (saldo > 0) sumar(g.porCobrar, mon, saldo)
+    const c = costoDe(r, costos)
+    if (c.monto > 0) sumar(g.costo, c.moneda, c.monto)
+    if (num(r.comision_chofer) > 0 && !r.comision_chofer_pagada_at && desdeInicio(r.fecha)) sumar(g.comisionPendiente, mon, num(r.comision_chofer))
+  }
+  const filas = [...grupos.values()].map((g) => {
+    const faltaCobrar = Object.values(g.porCobrar).some((v) => v > 0.005)
+    const hayDeclarado = Object.values(g.declarado).some((v) => v > 0.005)
+    const estado = !faltaCobrar ? 'cobrado' : hayDeclarado ? 'por_confirmar' : 'falta_cobrar'
+    return { ...g, estado }
+  })
+  return filas.sort((a, b) => b.fecha.localeCompare(a.fecha) || a.paseo.localeCompare(b.paseo, 'es'))
+}
+
+// Suma los mapas por moneda de varias operaciones: totalPorMoneda(filas, 'cobrado')
+export function totalPorMoneda(filas, campo) {
+  const t = {}
+  for (const f of filas) for (const [m, v] of Object.entries(f[campo] || {})) sumar(t, m, v)
+  return t
+}
+
 // Texto "R$ 1.200 · US$ 50" para un mapa { BRL: 1200, USD: 50 }
 export function textoPorMoneda(mapa, formatMonto) {
   const partes = Object.entries(mapa || {}).filter(([, v]) => v).map(([m, v]) => formatMonto(v, m))

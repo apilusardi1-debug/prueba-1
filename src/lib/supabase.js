@@ -361,6 +361,14 @@ export const operacionesApi = {
     ?.from('operaciones_avisos')
     .select('*, operaciones(fecha, excursiones(nombre))')
     .order('created_at', { ascending: false }),
+  // Avisos a CLIENTES (plantilla "Tu excursión de mañana..." por el número del CRM), con su estado
+  // de entrega, para la pestaña Clientes del Chat interno
+  getAvisosClientes: () => supabase
+    ?.from('mensajes')
+    .select('id, whatsapp, texto, created_at, estado_envio, estado_envio_at, conversaciones(contacto_nombre, nombre_agendado)')
+    .eq('numero', 'crm').eq('direccion', 'saliente').eq('cobro', 'utilidad')
+    .ilike('texto', '%¡Tu excursión de mañana a %está confirmada!%')
+    .order('created_at', { ascending: false }).limit(500),
 }
 
 // La paginita pública del guía/chofer (sin sesión de admin: entra con su link personal)

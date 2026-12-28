@@ -783,6 +783,81 @@ function HabitacionCard({ p, onChip }) {
   )
 }
 
+// Un hospedaje ya cargado: se puede cambiar por otro del catálogo escribiendo parte del nombre
+function CargadoFila({ h, hospedajesDB, onCambiar }) {
+  const [buscando, setBuscando] = useState(false)
+  const [q, setQ] = useState('')
+  const palabras = norm(q).split(/\s+/).filter(Boolean)
+  const resultados = q.trim().length >= 2
+    ? (hospedajesDB || []).filter(x => palabras.every(w => norm(x.nombre + ' ' + (x.destino || '')).includes(w))).slice(0, 6)
+    : []
+  const elegir = x => { setBuscando(false); setQ(''); onCambiar(h.clave, x) }
+  return (
+    <div className="border-b border-dashed border-gray-200 dark:border-zinc-700 last:border-0 py-0.5">
+      <div className="flex justify-between gap-3">
+        <span className="min-w-0">{h.nombre}{h.sub && <span className="text-gray-500 dark:text-zinc-400"> · {h.sub}</span>}</span>
+        <span className="flex items-center gap-2 whitespace-nowrap">
+          <span className="font-semibold tabular-nums">{h.precio}</span>
+          <button type="button" onClick={() => setBuscando(b => !b)}
+            className="rounded-lg border border-gray-300 dark:border-zinc-600 bg-white dark:bg-zinc-900 px-2 py-0.5 text-xs text-gray-800 dark:text-zinc-200 hover:border-gray-900 dark:hover:border-zinc-300">Cambiar</button>
+        </span>
+      </div>
+      {buscando && (
+        <div className="space-y-1 py-1">
+          <input autoFocus value={q} onChange={e => setQ(e.target.value)} placeholder="Escribí parte del nombre del hospedaje"
+            className="w-full rounded-lg border border-gray-300 dark:border-zinc-600 bg-white dark:bg-zinc-800 px-2.5 py-1.5 text-xs text-gray-900 dark:text-zinc-100" />
+          {resultados.map(x => (
+            <button key={x.id} type="button" onClick={() => elegir(x)}
+              className="block w-full text-left rounded-lg px-2.5 py-1 text-xs hover:bg-gray-100 dark:hover:bg-zinc-700 text-gray-800 dark:text-zinc-200">
+              {x.nombre} <span className="text-gray-400 dark:text-zinc-500">{x.destino}</span>
+            </button>
+          ))}
+          {q.trim().length >= 2 && !resultados.length && <p className="text-xs text-gray-500 dark:text-zinc-400">No hay ninguno con ese nombre en el catálogo.</p>}
+        </div>
+      )}
+    </div>
+  )
+}
+
+// Nombre de un hospedaje del panel "Propuesta en armado" con el botón para cambiarlo por otro del catálogo
+function TituloCambiable({ nombre, clave, hospedajesDB, onCambiar, onQuitar, deshabilitado }) {
+  const [buscando, setBuscando] = useState(false)
+  const [q, setQ] = useState('')
+  const palabras = norm(q).split(/\s+/).filter(Boolean)
+  const resultados = q.trim().length >= 2
+    ? (hospedajesDB || []).filter(x => palabras.every(w => norm(x.nombre + ' ' + (x.destino || '')).includes(w))).slice(0, 6)
+    : []
+  const elegir = x => { setBuscando(false); setQ(''); onCambiar(clave, x) }
+  return (
+    <div>
+      <div className="flex items-start justify-between gap-3">
+        <p className="font-semibold text-gray-900 dark:text-zinc-100 min-w-0 break-words">{nombre}</p>
+        <span className="shrink-0 flex gap-1.5">
+          <button type="button" disabled={deshabilitado} onClick={() => setBuscando(b => !b)}
+            className="rounded-lg border border-gray-300 dark:border-zinc-600 bg-white dark:bg-zinc-900 px-2.5 py-0.5 text-xs text-gray-800 dark:text-zinc-200 hover:border-gray-900 dark:hover:border-zinc-300 disabled:opacity-40">Cambiar</button>
+          {onQuitar && (
+            <button type="button" disabled={deshabilitado} onClick={() => onQuitar(clave)}
+              className="rounded-lg border border-gray-300 dark:border-zinc-600 bg-white dark:bg-zinc-900 px-2.5 py-0.5 text-xs text-gray-500 dark:text-zinc-400 hover:border-red-400 hover:text-red-600 disabled:opacity-40">Quitar</button>
+          )}
+        </span>
+      </div>
+      {buscando && (
+        <div className="space-y-1 py-1.5">
+          <input autoFocus value={q} onChange={e => setQ(e.target.value)} placeholder="Escribí parte del nombre del hospedaje"
+            className="w-full rounded-lg border border-gray-300 dark:border-zinc-600 bg-white dark:bg-zinc-800 px-2.5 py-1.5 text-xs text-gray-900 dark:text-zinc-100" />
+          {resultados.map(x => (
+            <button key={x.id} type="button" onClick={() => elegir(x)}
+              className="block w-full text-left rounded-lg px-2.5 py-1 text-xs hover:bg-gray-100 dark:hover:bg-zinc-800 text-gray-800 dark:text-zinc-200">
+              {x.nombre} <span className="text-gray-400 dark:text-zinc-500">{x.destino}</span>
+            </button>
+          ))}
+          {q.trim().length >= 2 && !resultados.length && <p className="text-xs text-gray-500 dark:text-zinc-400">No hay ninguno con ese nombre en el catálogo.</p>}
+        </div>
+      )}
+    </div>
+  )
+}
+
 // Un hospedaje cargado por la memoria: se muestra qué decía la hoja y se puede deshacer
 function RecordadoFila({ r, onOlvidar }) {
   const [olvidado, setOlvidado] = useState(false)
@@ -795,7 +870,7 @@ function RecordadoFila({ r, onOlvidar }) {
   )
 }
 
-function Mensaje({ m, onChip, onOlvidar, hospedajesDB }) {
+function Mensaje({ m, onChip, onOlvidar, onCambiar, hospedajesDB }) {
   if (m.rol === 'yo') {
     return <div className="self-end max-w-[88%] whitespace-pre-wrap break-words rounded-2xl bg-gray-900 dark:bg-zinc-100 text-white dark:text-zinc-900 px-3.5 py-2 text-sm">{m.texto}</div>
   }
@@ -818,12 +893,7 @@ function Mensaje({ m, onChip, onOlvidar, hospedajesDB }) {
           </Bloque>
           {m.receta.cargados.length > 0 && (
             <Bloque titulo="Hospedajes cargados">
-              {m.receta.cargados.map((h, i) => (
-                <div key={i} className="flex justify-between gap-3 border-b border-dashed border-gray-200 dark:border-zinc-700 last:border-0 py-0.5">
-                  <span className="min-w-0">{h.nombre}{h.sub && <span className="text-gray-500 dark:text-zinc-400"> · {h.sub}</span>}</span>
-                  <span className="font-semibold tabular-nums whitespace-nowrap">{h.precio}</span>
-                </div>
-              ))}
+              {m.receta.cargados.map((h, i) => <CargadoFila key={h.clave + i} h={h} hospedajesDB={hospedajesDB} onCambiar={onCambiar} />)}
             </Bloque>
           )}
         </>
@@ -897,6 +967,9 @@ function conTotalDeReceta(d, vueloVenta) {
   }
 }
 
+// Identifica un hospedaje cargado (para "Cambiar"): el mismo hotel puede estar dos veces con otra habitación o etapa
+const claveCargado = h => [h.hDB.nombre, h.dueno || '', h.detalle || '', h.etapa || ''].join('|')
+
 // Resumen ordenado de lo que quedó cargado después de leer una receta: título, datos del viaje y
 // hospedajes cargados (lo que falta va aparte, en "Por resolver").
 function armarResumenReceta(d, sim, vuelo) {
@@ -929,6 +1002,7 @@ function armarResumenReceta(d, sim, vuelo) {
     titulo: d.tipo === 'grupo' ? `Leí la receta: grupo de ${d.familias.length} familias` : d.tipo === 'combinada_uni' ? `Leí la receta: combinada uni${destinos.length ? ', ' + destinos.join(' y ') : ''}` : d.tipo === 'combinada' ? `Leí la receta: combinada${destinos.length ? ', ' + destinos.join(' y ') : ''}` : 'Leí la receta: propuesta simple',
     datos,
     cargados: d.hospedajes.map(h => ({
+      clave: claveCargado(h),
       nombre: h.hDB.nombre,
       sub: h.habitaciones[0]?.hab.nombre || (d.tipo !== 'simple' ? (h.etapa || h.hDB.destino) : ''),
       precio: h.valoresFamilia ? h.valoresFamilia.map(x => `${sim} ${formato(x)}`).join(' · ') : h.fijo ? 'Incluido en todas las opciones' : `${sim} ${formato(totalOpcion(d, h, vueloVenta))}`,
@@ -1181,6 +1255,55 @@ export default function ChatPropuesta({ hospedajesDB, vinculo, onQuitarVinculo, 
     await enviar(`Hospedaje: ${rec.leido}${rec.cola ? ',' + rec.cola : ''}`, `No es ${rec.hotel}`)
   }
 
+  // "Cambiar" en un hospedaje ya cargado: se pone el que se eligió del catálogo, con los mismos precios,
+  // pensión y datos de la receta; la habitación se vuelve a buscar en el hospedaje nuevo
+  async function cambiarHospedaje(clave, nuevo) {
+    if (pensando) return
+    const d = datosRef.current
+    const i = d.hospedajes.findIndex(h => claveCargado(h) === clave)
+    if (i < 0) {
+      setMsgs(m => [...m, { rol: 'bot', texto: 'Ese hospedaje ya no está cargado: no cambié nada.' }])
+      return
+    }
+    setPensando(true)
+    try {
+      const viejo = d.hospedajes[i]
+      const antes = viejo.hDB.nombre
+      const cat = catRef.current
+      // El precio que había pasado a la habitación vuelve al hospedaje antes de buscar la habitación del nuevo
+      const hab0 = viejo.habitaciones[0]
+      const spec = {
+        ...viejo,
+        hDB: { id: nuevo.id, nombre: nuevo.nombre, destino: nuevo.destino || '', tipo: nuevo.tipo || '', imagen: nuevo.imagen || '', descripcion: nuevo.descripcion || '', amenities: nuevo.amenities || [] },
+        habitaciones: [], habDueno: null, habitacionTexto: '', duenoSinCargar: false, duenoParecido: '', motivoHab: '',
+        venta: hab0 ? hab0.venta : viejo.venta, costo: hab0 ? hab0.costo : viejo.costo, publico: hab0 ? hab0.publico : viejo.publico,
+        videoDepto: nuevo.video || '',
+      }
+      if (nuevo.id && !cat[nuevo.id]) cat[nuevo.id] = (await habitacionesApi.getByHospedaje(nuevo.id))?.data || []
+      if (!spec.videoDepto) spec.videoDepto = (cat[nuevo.id] || []).find(x => x.video)?.video || ''
+      const ent = []
+      const nd = { ...d, hospedajes: d.hospedajes.map((h, j) => j === i ? spec : h) }
+      await asignarHabitacion(nd, spec, cat, ent)
+      ordenarHospedajes(nd)
+      datosRef.current = nd
+      setDatos(nd)
+      const vueloR = nd.vuelo ? parseInt(nd.vuelo.venta || 0, 10) : (parseFloat(vuelo?.venta) || 0)
+      const datosR = conTotalDeReceta(nd, vueloR)
+      const simR = SIMBOLO[nd.moneda] || ''
+      const cargados = armarResumenReceta(datosR, simR, vuelo).cargados
+      // La lista de "Hospedajes cargados" de los mensajes anteriores se actualiza para no mostrar el nombre viejo
+      setMsgs(ms => [...ms.map(m => m.receta ? { ...m, receta: { ...m.receta, cargados } } : m), {
+        rol: 'bot', sim: simR, nota: `Cambié ${antes} por ${nuevo.nombre}.`, ent,
+        habPend: !spec.habitaciones.length && nuevo.id && (cat[nuevo.id] || []).length > 1
+          ? [{ hospedaje: nuevo.nombre, motivo: spec.motivoHab || '', sinNiara: !(nd.niara || []).length, enNiara: [...new Set((nd.niara || []).map(n => n.nombre))], opciones: cat[nuevo.id].map(x => x.nombre) }]
+          : [],
+      }])
+    } catch {
+      setMsgs(m => [...m, { rol: 'bot', texto: 'No pude cambiar el hospedaje. Probá de nuevo.' }])
+    }
+    setPensando(false)
+  }
+
   function reiniciar() {
     datosRef.current = datosIniciales(vinculo)
     setDatos(datosRef.current)
@@ -1234,7 +1357,27 @@ export default function ChatPropuesta({ hospedajesDB, vinculo, onQuitarVinculo, 
     onLeerVuelo(f)
   }
 
+  // Edición directa del panel "Propuesta en armado" (2026-12-28): cada cambio se aplica a los datos reales del chat
+  function editar(fn) {
+    const nd = fn(datosRef.current)
+    datosRef.current = nd
+    setDatos(nd)
+  }
+  const sobreHospedaje = (clave, fn) => editar(d => ({ ...d, hospedajes: d.hospedajes.map(h => (claveCargado(h) === clave ? fn(h) : h)) }))
+  const quitarHospedaje = clave => editar(d => ({ ...d, hospedajes: d.hospedajes.filter(h => claveCargado(h) !== clave) }))
+  const setPasajeros = fn => editar(d => ({ ...d, pasajerosDelCrm: false, ...fn(d) }))
+  const habDeCatalogo = x => ({ id: x.id, nombre: x.nombre, imagen: x.imagen || '', video: x.video || '', descripcion: x.descripcion || '', amenities: x.amenities || [] })
+
   const BTN_SM = 'text-xs px-2.5 py-1.5 rounded-lg border border-gray-200 dark:border-zinc-700 text-gray-600 dark:text-zinc-300 hover:border-gray-400 dark:hover:border-zinc-500 disabled:opacity-40'
+  const INP = 'rounded-lg border border-gray-300 dark:border-zinc-600 bg-white dark:bg-zinc-800 px-2 py-1 text-sm text-gray-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-brand-400'
+  const filaEd = (k, nodo, clave) => (
+    <div key={clave} className="flex justify-between items-center gap-3 py-2 border-b border-gray-100 dark:border-zinc-800 last:border-0 text-sm">
+      <span className="font-medium text-gray-700 dark:text-zinc-300">{k}</span>
+      <div className="flex flex-wrap items-center justify-end gap-1.5 min-w-0">{nodo}</div>
+    </div>
+  )
+  const soloNumeros = f => e => f(digitos(e.target.value))
+  const fechasDelVuelo = !!(vuelo?.ida_fecha && vuelo?.vuelta_fecha)
   const fila = (k, v) => (
     <div className="flex justify-between gap-3 py-2 border-b border-gray-100 dark:border-zinc-800 last:border-0 text-sm">
       <span className="font-medium text-gray-700 dark:text-zinc-300">{k}</span>
@@ -1253,7 +1396,7 @@ export default function ChatPropuesta({ hospedajesDB, vinculo, onQuitarVinculo, 
           </div>
         )}
         <div className="flex-1 min-h-0 overflow-y-auto p-4 flex flex-col gap-2.5">
-          {msgs.map((m, i) => <Mensaje key={i} m={m} onChip={(l, mostrar, opc) => enviar(l, mostrar, opc)} onOlvidar={olvidar} hospedajesDB={hospedajesDB} />)}
+          {msgs.map((m, i) => <Mensaje key={i} m={m} onChip={(l, mostrar, opc) => enviar(l, mostrar, opc)} onOlvidar={olvidar} onCambiar={cambiarHospedaje} hospedajesDB={hospedajesDB} />)}
           {pensando && <div className="self-start text-xs text-gray-400 dark:text-zinc-500">Leyendo...</div>}
           <div ref={finRef} />
         </div>
@@ -1292,29 +1435,121 @@ export default function ChatPropuesta({ hospedajesDB, vinculo, onQuitarVinculo, 
 
       <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-gray-100 dark:border-zinc-800 p-5">
         <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-400 dark:text-zinc-500 mb-2">Propuesta en armado</h3>
-        {fila('Cliente', datos.cliente)}
-        {fila('Pasajeros', datos.adultos != null || datos.edades.length
-          ? `${datos.adultos || 0} adultos, ${datos.edades.length} menores${datos.edades.filter(Boolean).length ? ` (${datos.edades.filter(Boolean).join(', ')})` : ''}${datos.bebes.some(Boolean) ? ' + bebé' : ''}` : '')}
-        {fila('Fechas', vuelo?.ida_fecha && vuelo?.vuelta_fecha
-          ? `${fechaCorta(vuelo.ida_fecha)} al ${fechaCorta(vuelo.vuelta_fecha)} - ${noches(vuelo.ida_fecha, vuelo.vuelta_fecha)} noches (del vuelo)`
-          : (datos.ida ? `${fechaCorta(datos.ida)} al ${fechaCorta(datos.vuelta)} - ${noches(datos.ida, datos.vuelta)} noches` : ''))}
+        {filaEd('Cliente', (
+          <input className={INP + ' w-56 max-w-full'} value={datosLeidos.cliente} placeholder="Nombre del cliente"
+            onChange={e => editar(d => ({ ...d, cliente: e.target.value }))} />
+        ))}
+        {datos.tipo === 'grupo'
+          ? fila('Pasajeros', datos.adultos != null || datos.edades.length
+            ? `${datos.adultos || 0} adultos, ${datos.edades.length} menores${datos.edades.filter(Boolean).length ? ` (${datos.edades.filter(Boolean).join(', ')})` : ''}${datos.bebes.some(Boolean) ? ' + bebé' : ''}` : '')
+          : (
+            <div className="py-2 border-b border-gray-100 dark:border-zinc-800 text-sm space-y-1.5">
+              <div className="flex justify-between items-center gap-3">
+                <span className="font-medium text-gray-700 dark:text-zinc-300">Pasajeros</span>
+                <label className="flex items-center gap-1.5 text-gray-600 dark:text-zinc-400">Adultos
+                  <input type="text" inputMode="numeric" className={INP + ' w-16 text-right'} value={datosLeidos.adultos ?? ''}
+                    onChange={soloNumeros(v => setPasajeros(() => ({ adultos: v === '' ? null : parseInt(v, 10) })))} />
+                </label>
+              </div>
+              {datosLeidos.edades.map((e, i) => (
+                <div key={i} className="flex justify-end items-center gap-2 text-gray-600 dark:text-zinc-400">
+                  <span>Menor {i + 1}</span>
+                  <input type="text" inputMode="numeric" className={INP + ' w-16 text-right disabled:opacity-40'} placeholder="edad" disabled={!!datosLeidos.bebes[i]}
+                    value={datosLeidos.bebes[i] ? '' : e}
+                    onChange={soloNumeros(v => setPasajeros(d => ({ edades: d.edades.map((x, j) => (j === i ? v : x)) })))} />
+                  <label className="flex items-center gap-1"><input type="checkbox" checked={!!datosLeidos.bebes[i]}
+                    onChange={ev => setPasajeros(d => ({ bebes: d.bebes.map((x, j) => (j === i ? ev.target.checked : x)), edades: ev.target.checked ? d.edades.map((x, j) => (j === i ? '' : x)) : d.edades }))} />bebé</label>
+                  <button type="button" aria-label={`Quitar menor ${i + 1}`} className="rounded-lg border border-gray-300 dark:border-zinc-600 px-2 py-0.5 text-xs hover:border-red-400 hover:text-red-600"
+                    onClick={() => setPasajeros(d => ({ edades: d.edades.filter((_, j) => j !== i), bebes: d.bebes.filter((_, j) => j !== i) }))}>Quitar</button>
+                </div>
+              ))}
+              <div className="flex justify-end">
+                <button type="button" className="rounded-lg border border-gray-300 dark:border-zinc-600 px-2.5 py-0.5 text-xs text-gray-800 dark:text-zinc-200 hover:border-gray-900 dark:hover:border-zinc-300"
+                  onClick={() => setPasajeros(d => ({ edades: [...d.edades, ''], bebes: [...d.bebes, false] }))}>Agregar menor</button>
+              </div>
+            </div>
+          )}
+        {fechasDelVuelo || (datos.tipo !== 'simple' && datos.tipo !== 'grupo')
+          ? fila('Fechas', fechasDelVuelo
+            ? `${fechaCorta(vuelo.ida_fecha)} al ${fechaCorta(vuelo.vuelta_fecha)} - ${noches(vuelo.ida_fecha, vuelo.vuelta_fecha)} noches (del vuelo)`
+            : (datos.ida ? `${fechaCorta(datos.ida)} al ${fechaCorta(datos.vuelta)} - ${noches(datos.ida, datos.vuelta)} noches` : ''))
+          : filaEd('Fechas', (
+            <>
+              <input type="date" aria-label="Fecha de ida" className={INP} value={datosLeidos.ida || ''}
+                onChange={e => editar(d => ({ ...d, ida: e.target.value, fechasDeNiara: false }))} />
+              <span className="text-gray-400">al</span>
+              <input type="date" aria-label="Fecha de vuelta" className={INP} value={datosLeidos.vuelta || ''}
+                onChange={e => editar(d => ({ ...d, vuelta: e.target.value, fechasDeNiara: false }))} />
+              {noches(datos.ida, datos.vuelta) && <span className="text-gray-500 dark:text-zinc-400">{noches(datos.ida, datos.vuelta)} noches</span>}
+            </>
+          ))}
         {datos.tipo === 'grupo' && datos.familias.map((f, i) => fila(`Familia ${i + 1}`, descFamilia(f)))}
         {fila('Tipo de propuesta', datos.tipo === 'grupo' ? 'Grupo (valor por familia)' : datos.tipo !== 'simple' ? `${datos.tipo === 'combinada_uni' ? 'Combinada uni' : 'Combinada'}${datos.etapas.length ? ': ' + datos.etapas.map(e => `${e.destino} (${noches(e.ida, e.vuelta)} noches)`).join(' + ') : ''}` : 'Simple')}
-        {fila('Moneda', sim)}
+        {filaEd('Moneda', (
+          <select aria-label="Moneda" className={INP} value={datosLeidos.moneda || ''} onChange={e => editar(d => ({ ...d, moneda: e.target.value || null }))}>
+            <option value="">Falta elegir</option>
+            <option value="BRL">Reales (R$)</option>
+            <option value="USD">Dólares (U$D)</option>
+            <option value="ARS">Pesos (ARS$)</option>
+          </select>
+        ))}
         {datos.equipaje.length > 0 && fila('Equipaje opcional', datos.equipaje.map(e => `${e.tipo === 'carryOn' ? 'Carry on' : 'Valija 23 kg'} ${sim} ${formato(e.precio)}`).join(' · '))}
         {fila('Vuelo (opcional)', hayVuelo ? `${vuelo.origen_ciudad || '?'} - ${vuelo.destino_ciudad || '?'}${datos.vuelo ? ` · ${sim} ${formato(datos.vuelo.venta)}` : ''}` : (datos.vuelo ? `${sim} ${formato(datos.vuelo.venta)}` : ''))}
-        {fila('Traslado (opcional)', datos.traslado ? `${datos.traslado.ida && datos.traslado.vuelta ? 'Ida y vuelta' : datos.traslado.ida ? 'Solo ida' : 'Solo vuelta'}${datos.traslado.venta ? ` · ${sim} ${formato(datos.traslado.venta)}` : ''}` : '')}
+        {filaEd('Traslado (opcional)', (
+          <>
+            <select aria-label="Traslado" className={INP}
+              value={!datosLeidos.traslado ? 'no' : datosLeidos.traslado.ida && datosLeidos.traslado.vuelta ? 'ambos' : datosLeidos.traslado.ida ? 'ida' : 'vuelta'}
+              onChange={e => editar(d => {
+                const v = e.target.value
+                if (v === 'no') return { ...d, traslado: null }
+                return { ...d, traslado: { venta: '', costo: '', publico: true, ...(d.traslado || {}), ida: v === 'ambos' || v === 'ida', vuelta: v === 'ambos' || v === 'vuelta' } }
+              })}>
+              <option value="no">Sin traslado</option>
+              <option value="ambos">Ida y vuelta</option>
+              <option value="ida">Solo ida</option>
+              <option value="vuelta">Solo vuelta</option>
+            </select>
+            {datosLeidos.traslado?.venta && <span className="text-gray-900 dark:text-zinc-100">{sim} {formato(datosLeidos.traslado.venta)}</span>}
+          </>
+        ))}
 
         <div className="pt-3">
           <p className="text-sm font-medium text-gray-700 dark:text-zinc-300 mb-1">Hospedajes (opciones)</p>
           {!datos.hospedajes.length && <p className="text-sm text-amber-600 dark:text-amber-400">falta</p>}
           {datos.hospedajes.map((h, i) => (
             <div key={i} className="rounded-xl border border-gray-100 dark:border-zinc-800 p-3 mb-2 text-sm">
-              <p className="font-semibold text-gray-900 dark:text-zinc-100">{h.hDB.nombre}</p>
-              {h.habitaciones.map((r, j) => (
-                <p key={j} className="text-gray-600 dark:text-zinc-400">{r.cantidad > 1 ? r.cantidad + ' x ' : ''}{r.hab.nombre}{!h.valoresFamilia && <>: {r.venta ? `${sim} ${formato(r.venta)}` : <span className="text-amber-600 dark:text-amber-400">falta el precio</span>}</>}</p>
-              ))}
-              {!h.habitaciones.length && !h.valoresFamilia && <p className="text-gray-600 dark:text-zinc-400">{h.venta ? `${sim} ${formato(h.venta)}` : <span className="text-amber-600 dark:text-amber-400">sin habitación ni precio</span>}</p>}
+              <TituloCambiable nombre={h.hDB.nombre} clave={claveCargado(h)} hospedajesDB={hospedajesDB} onCambiar={cambiarHospedaje} onQuitar={quitarHospedaje} deshabilitado={pensando || generando} />
+              {h.habitaciones.map((r, j) => {
+                const opcionesHab = h.hDB.id ? (catRef.current[h.hDB.id] || []) : []
+                const clave = claveCargado(h)
+                return (
+                  <div key={j} className="mt-1.5 flex flex-wrap items-center gap-1.5 text-gray-600 dark:text-zinc-400">
+                    {opcionesHab.length > 1 ? (
+                      <select aria-label="Habitación" className={INP + ' min-w-0 max-w-full'} value={r.hab.id}
+                        onChange={e => { const x = opcionesHab.find(o => o.id === e.target.value); if (x) sobreHospedaje(clave, hh => ({ ...hh, habitaciones: hh.habitaciones.map((rr, jj) => (jj === j ? { ...rr, hab: habDeCatalogo(x) } : rr)) })) }}>
+                        {opcionesHab.map(o => <option key={o.id} value={o.id}>{o.nombre}</option>)}
+                      </select>
+                    ) : <span>{r.hab.nombre}</span>}
+                    {r.cantidad > 1 && <span>x {r.cantidad}</span>}
+                    {!h.valoresFamilia && (r.venta ? <span>{sim} {formato(r.venta)}</span> : <span className="text-amber-600 dark:text-amber-400">falta el precio</span>)}
+                  </div>
+                )
+              })}
+              {!h.habitaciones.length && !h.valoresFamilia && (
+                <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-gray-600 dark:text-zinc-400">
+                  {h.venta ? <span>{sim} {formato(h.venta)}</span> : <span className="text-amber-600 dark:text-amber-400">sin habitación ni precio</span>}
+                  {h.hDB.id && (catRef.current[h.hDB.id] || []).length > 0 && (
+                    <select aria-label="Elegir habitación" className={INP + ' min-w-0 max-w-full'} value=""
+                      onChange={e => {
+                        const x = (catRef.current[h.hDB.id] || []).find(o => o.id === e.target.value)
+                        if (x) sobreHospedaje(claveCargado(h), hh => ({ ...hh, habitaciones: [{ hab: habDeCatalogo(x), cantidad: 1, venta: hh.venta, costo: hh.costo, publico: hh.publico }], venta: '', costo: '', motivoHab: '' }))
+                      }}>
+                      <option value="">Elegir habitación</option>
+                      {(catRef.current[h.hDB.id] || []).map(o => <option key={o.id} value={o.id}>{o.nombre}</option>)}
+                    </select>
+                  )}
+                </div>
+              )}
               {h.costo && <p className="text-xs text-gray-500 dark:text-zinc-400">Costo interno: R$ {formato(h.costo)} (no se muestra al cliente)</p>}
               {h.valoresFamilia ? <p className="mt-1 text-gray-900 dark:text-zinc-100 font-semibold tabular-nums">Por familia: {h.valoresFamilia.map(x => `${sim} ${formato(x)}`).join(' · ')}</p> : <p className="mt-1 text-gray-900 dark:text-zinc-100 font-semibold tabular-nums">{h.fijo ? 'Incluido en todas las opciones' : datos.tipo === 'combinada' ? 'Valor del hospedaje' : 'Total de esta opción'}: {sim} {formato(totalOpcion(datos, h, vueloVenta))}{h.etapa ? ` · ${h.etapa}` : ''}</p>}
             </div>

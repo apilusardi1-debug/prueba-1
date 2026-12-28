@@ -545,12 +545,20 @@ export default function GeneradorPropuesta() {
   // hay que buscar el hospedaje de CADA uno sin que se mezclen los resultados.
   function sugerenciasHospedaje(idx, texto) {
     if (!texto || texto.trim().length < 2) return []
-    const lower = texto.trim().toLowerCase()
+    // Sin acentos, sin importar mayúsculas ni el orden de las palabras: "marulhos condominio" encuentra "Condominio Marulhos"
+    const sinAcentos = t => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+    const palabras = sinAcentos(texto).split(/\s+/).filter(Boolean)
+    const completo = palabras.join(' ')
     const destinoFiltro = filtroDestinoPorIdx[idx]
     return hospedajesDB
-      .filter(h => h.nombre.toLowerCase().includes(lower) && h.nombre.toLowerCase() !== lower)
+      .filter(h => {
+        const n = sinAcentos(h.nombre + ' ' + (h.destino || ''))
+        return palabras.every(w => n.includes(w)) && sinAcentos(h.nombre).trim() !== completo
+      })
       .filter(h => !destinoFiltro || h.destino === destinoFiltro)
-      .slice(0, 5)
+      // Primero los que empiezan igual que lo escrito
+      .sort((a, b) => (sinAcentos(b.nombre).startsWith(completo) ? 1 : 0) - (sinAcentos(a.nombre).startsWith(completo) ? 1 : 0))
+      .slice(0, 6)
   }
 
   function elegirHospedajeDB(idx, hDB) {

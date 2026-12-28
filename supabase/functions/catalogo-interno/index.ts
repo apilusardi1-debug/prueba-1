@@ -81,6 +81,11 @@ const TABLAS: Record<string, TablaCfg> = {
   // Cobros que el guía declara desde su app (los escribe la función panel-cobros-guia); acá el equipo
   // los lee y los resuelve (confirmar / rechazar) desde Reservas.
   cobros_guia: { pk: 'id', orderBy: 'created_at', select: '*, guias(nombre)' },
+  // Plata (grupo 1 del cierre de RLS): caja, pagos, saldos de la ficha de cliente y vendedores.
+  movimientos_caja: { pk: 'id', orderBy: ['-fecha', '-created_at'] },
+  pagos: { pk: 'id', orderBy: '-created_at', select: '*, reservas(fecha, excursion_id, excursiones(nombre))' },
+  cliente_saldos: { pk: 'id', orderBy: 'created_at' },
+  vendedores: { pk: 'id', orderBy: 'nombre' },
 }
 
 async function emailDeLaSesion(token: string | null): Promise<string | null> {

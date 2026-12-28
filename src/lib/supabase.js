@@ -294,10 +294,10 @@ export const trasladosApi = {
 
 // ── Saldos que se cargan a mano en el perfil del cliente (después se conectan con el generador) ──
 export const clientesSaldosApi = {
-  getSaldos: (clienteId) => supabase?.from('cliente_saldos').select('*').eq('cliente_id', clienteId).order('created_at'),
-  createSaldo: (data) => supabase?.from('cliente_saldos').insert(data).select().single(),
-  updateSaldo: (id, data) => supabase?.from('cliente_saldos').update(data).eq('id', id).select().single(),
-  deleteSaldo: (id) => supabase?.from('cliente_saldos').delete().eq('id', id),
+  getSaldos: (clienteId) => invocarCatalogoInterno('cliente_saldos', 'list', { filtros: { cliente_id: clienteId } }),
+  createSaldo: (data) => invocarCatalogoInterno('cliente_saldos', 'create', { data }),
+  updateSaldo: (id, data) => invocarCatalogoInterno('cliente_saldos', 'update', { id, data }),
+  deleteSaldo: (id) => invocarCatalogoInterno('cliente_saldos', 'delete', { id }),
 }
 
 // ── Anfitriona: hospedajes de cada lead y saldos cargados a mano ───────────────
@@ -400,11 +400,16 @@ export const panelOperativoApi = {
 
 // ── Vendedores ─────────────────────────────────────────────────────────────────
 export const vendedoresApi = {
-  getAll: () => supabase?.from('vendedores').select('*').order('nombre'),
-  getByCodigoReferido: (codigo) => supabase?.from('vendedores').select('*').eq('codigo_referido', codigo.toUpperCase()).single(),
-  create: (data) => supabase?.from('vendedores').insert(data).select().single(),
-  update: (id, data) => supabase?.from('vendedores').update(data).eq('id', id).select().single(),
-  delete: (id) => supabase?.from('vendedores').delete().eq('id', id),
+  getAll: () => invocarCatalogoInterno('vendedores', 'list'),
+  // Lo usa el formulario público de reserva (sin sesión): por eso es una función de la base que
+  // devuelve solo id, nombre y código del vendedor activo, no la tabla.
+  getByCodigoReferido: async (codigo) => {
+    if (!supabase) return { data: null, error: { message: 'Sin conexión' } }
+    return supabase.rpc('vendedor_por_codigo', { p_codigo: codigo })
+  },
+  create: (data) => invocarCatalogoInterno('vendedores', 'create', { data }),
+  update: (id, data) => invocarCatalogoInterno('vendedores', 'update', { id, data }),
+  delete: (id) => invocarCatalogoInterno('vendedores', 'delete', { id }),
 }
 
 // ── Clientes ───────────────────────────────────────────────────────────────────
@@ -454,11 +459,12 @@ export const reservasClienteApi = {
 
 // ── Pagos ──────────────────────────────────────────────────────────────────────
 export const pagosApi = {
-  getByCliente: (clienteId) =>
-    supabase?.from('pagos').select('*, reservas(fecha, excursion_id, excursiones(nombre))').eq('cliente_id', clienteId).order('created_at', { ascending: false }),
-  getByReserva: (reservaId) =>
-    supabase?.from('pagos').select('*').eq('reserva_id', reservaId).order('created_at'),
-  create: (data) => supabase?.from('pagos').insert(data).select().single(),
+  getByCliente: (clienteId) => invocarCatalogoInterno('pagos', 'list', { filtros: { cliente_id: clienteId } }),
+  getByReserva: async (reservaId) => {
+    const r = await invocarCatalogoInterno('pagos', 'list', { filtros: { reserva_id: reservaId } })
+    return r.data ? { ...r, data: [...r.data].reverse() } : r // de más viejo a más nuevo, como antes
+  },
+  create: (data) => invocarCatalogoInterno('pagos', 'create', { data }),
 }
 
 // ── Actividad clientes ─────────────────────────────────────────────────────────
@@ -737,10 +743,10 @@ export const cobrosGuiaApi = {
 
 // ── Movimientos de caja ────────────────────────────────────────────────────────
 export const movimientosApi = {
-  getAll: () => supabase?.from('movimientos_caja').select('*').order('fecha', { ascending: false }).order('created_at', { ascending: false }),
-  create: (data) => supabase?.from('movimientos_caja').insert(data).select().single(),
-  update: (id, data) => supabase?.from('movimientos_caja').update(data).eq('id', id).select().single(),
-  delete: (id) => supabase?.from('movimientos_caja').delete().eq('id', id),
+  getAll: () => invocarCatalogoInterno('movimientos_caja', 'list'),
+  create: (data) => invocarCatalogoInterno('movimientos_caja', 'create', { data }),
+  update: (id, data) => invocarCatalogoInterno('movimientos_caja', 'update', { id, data }),
+  delete: (id) => invocarCatalogoInterno('movimientos_caja', 'delete', { id }),
 }
 
 // ── Costos por excursión ───────────────────────────────────────────────────────
